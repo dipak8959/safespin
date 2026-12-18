@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ExternalLink,
   FileText,
@@ -76,13 +76,42 @@ export function SearchBar({
   const [suggestions, setSuggestions] = useState<SongSuggestion[]>([]);
   const [searchProvider, setSearchProvider] = useState<string>('open_metadata');
   const [searching, setSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+
   const comboboxRef = useRef<HTMLDivElement>(null);
   const suppressNextSearchRef = useRef(false);
   const lastAutoAnalyzedUrlRef = useRef<string>('');
+  const searchSeqRef = useRef(0);
+  const debounceTimerRef = useRef<number | null>(null);
 
   const isDirectUrl = YOUTUBE_URL_PATTERN.test(queryOrUrl.trim());
   const topAnalyzable = suggestions.find((s) => Boolean(s.youtube_url || s.audio_preview_url));
+
+  const executeSearch = useCallback(
+    async (term: string) => {
+      const seq = ++searchSeqRef.current;
+      setSearching(true);
+      setHasSearched(false);
+      setDropdownOpen(true);
+      try {
+        const res = await searchSongs(term, youtubeApiKey);
+        if (seq !== searchSeqRef.current) return;
+        setSuggestions(res.suggestions);
+        setSearchProvider(res.provider);
+        setHasSearched(true);
+      } catch {
+        if (seq !== searchSeqRef.current) return;
+        setSuggestions([]);
+        setHasSearched(true);
+      } finally {
+        if (seq === searchSeqRef.current) {
+          setSearching(false);
+        }
+      }
+    },
+    [youtubeApiKey]
+  );
 
   // Close floating dropdown on outside click or Escape key
   useEffect(() => {
@@ -105,7 +134,13 @@ export function SearchBar({
   }, []);
 
   useEffect(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+
     if (mode !== 'youtube') return;
+
     if (suppressNextSearchRef.current) {
       suppressNextSearchRef.current = false;
       setSearching(false);
@@ -115,8 +150,10 @@ export function SearchBar({
 
     const trimmed = queryOrUrl.trim();
     if (!trimmed) {
+      searchSeqRef.current += 1;
       setSuggestions([]);
       setSearching(false);
+      setHasSearched(false);
       setDropdownOpen(false);
       lastAutoAnalyzedUrlRef.current = '';
       return;
@@ -124,8 +161,10 @@ export function SearchBar({
 
     // Auto-analyze immediately when a valid full YouTube / YouTube Music URL is pasted
     if (isDirectUrl) {
+      searchSeqRef.current += 1;
       setSuggestions([]);
       setSearching(false);
+      setHasSearched(false);
       setDropdownOpen(false);
       if (
         YOUTUBE_VIDEO_ID_PATTERN.test(trimmed) &&
@@ -138,65 +177,82 @@ export function SearchBar({
       return;
     }
 
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      if (cancelled) return;
-      setSearching(true);
-      setDropdownOpen(true);
-      try {
-        const res = await searchSongs(trimmed, youtubeApiKey);
-        if (cancelled) return;
-        setSuggestions(res.suggestions);
-        setSearchProvider(res.provider);
-      } catch {
-        if (!cancelled) setSuggestions([]);
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
-    }, 280);
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      executeSearch(trimmed);
+    }, 260);
 
     return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
     };
-  }, [queryOrUrl, isDirectUrl, mode, youtubeApiKey]);
+  }, [queryOrUrl, isDirectUrl, mode, executeSearch]);
 
-  const handleSelectSuggestion = (item: SongSuggestion) => {
-    suppressNextSearchRef.current = true;
+  const setInputSilently = (nextVal: string) => {
+    searchSeqRef.current += 1;
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
     setDropdownOpen(false);
     setSearching(false);
+    setHasSearched(false);
     setSuggestions([]);
+    if (nextVal !== queryOrUrl) {
+      suppressNextSearchRef.current = true;
+      setQueryOrUrl(nextVal);
+    } else {
+      suppressNextSearchRef.current = false;
+    }
+  };
+
+  const handleSelectSuggestion = (item: SongSuggestion) => {
     if (item.youtube_url) {
       lastAutoAnalyzedUrlRef.current = item.youtube_url;
-      setQueryOrUrl(item.youtube_url);
+      setInputSilently(item.youtube_url);
       onAnalyzeYoutube(item.youtube_url, {
         title: item.title,
         artist: item.artist,
       });
     } else if (item.audio_preview_url) {
-      setQueryOrUrl(`${item.title} — ${item.artist}`);
+      setInputSilently(`${item.title} — ${item.artist}`);
       onAnalyzeAudioPreview(item);
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setDropdownOpen(false);
     if (mode === 'youtube') {
       const trimmed = queryOrUrl.trim();
       if (!trimmed) return;
       if (isDirectUrl) {
+        setDropdownOpen(false);
         lastAutoAnalyzedUrlRef.current = trimmed;
         onAnalyzeYoutube(trimmed);
         return;
       }
-      if (topAnalyzable) {
+      // If suggestions are already loaded for this query, analyze the top match immediately
+      if (suggestions.length > 0 && topAnalyzable) {
         handleSelectSuggestion(topAnalyzable);
+        return;
       }
+      // Otherwise run an immediate search right now (no waiting for debounce!)
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      executeSearch(trimmed);
     } else if (textInput.trim().length >= 10) {
       onAnalyzeText(textInput.trim());
     }
   };
+
+  const trimmedQuery = queryOrUrl.trim();
+  const fallbackYoutubeUrl = trimmedQuery
+    ? `https://www.youtube.com/results?search_query=${encodeURIComponent(`${trimmedQuery} official audio`)}`
+    : '';
 
   return (
     <section className="surface-card" aria-label="Song analysis input">
@@ -251,7 +307,7 @@ export function SearchBar({
           <>
             <div className="search-combobox" ref={comboboxRef}>
               <div className="input-wrap">
-                {loading ? (
+                {loading || searching ? (
                   <Loader2 size={17} className="input-icon spin" style={{ color: 'var(--accent)' }} />
                 ) : (
                   <Search size={17} className="input-icon" />
@@ -259,17 +315,21 @@ export function SearchBar({
                 <input
                   id="song-query-input"
                   type="text"
+                  enterKeyHint="search"
                   className="text-input text-input-solo"
                   value={queryOrUrl}
                   onFocus={() => {
-                    if (suggestions.length > 0 && !isDirectUrl) {
+                    if ((suggestions.length > 0 || hasSearched) && !isDirectUrl && trimmedQuery) {
                       setDropdownOpen(true);
                     }
                   }}
-                  onChange={(e) => setQueryOrUrl(e.target.value)}
+                  onChange={(e) => {
+                    suppressNextSearchRef.current = false;
+                    setQueryOrUrl(e.target.value);
+                  }}
                   placeholder="Search a song or paste a YouTube URL..."
                   autoComplete="off"
-                  aria-expanded={dropdownOpen && (searching || suggestions.length > 0)}
+                  aria-expanded={dropdownOpen && (searching || suggestions.length > 0 || hasSearched)}
                   aria-haspopup="listbox"
                 />
                 {loading ? (
@@ -280,8 +340,11 @@ export function SearchBar({
                     className="input-clear-btn"
                     aria-label="Clear search"
                     onClick={() => {
+                      suppressNextSearchRef.current = false;
+                      searchSeqRef.current += 1;
                       setQueryOrUrl('');
                       setSuggestions([]);
+                      setHasSearched(false);
                       setDropdownOpen(false);
                       lastAutoAnalyzedUrlRef.current = '';
                     }}
@@ -412,6 +475,23 @@ export function SearchBar({
                   </ul>
                 </div>
               )}
+
+              {dropdownOpen && !searching && hasSearched && suggestions.length === 0 && trimmedQuery && (
+                <div className="suggestions-panel" role="status">
+                  <div className="suggestions-header">
+                    <span>No preview matches returned for &ldquo;{trimmedQuery}&rdquo;</span>
+                    <a
+                      href={fallbackYoutubeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-secondary btn-compact"
+                    >
+                      Find on YouTube &amp; Paste URL
+                      <ExternalLink size={12} />
+                    </a>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="search-guide-row">
@@ -429,11 +509,8 @@ export function SearchBar({
                   className="sample-chip"
                   disabled={loading}
                   onClick={() => {
-                    suppressNextSearchRef.current = true;
                     lastAutoAnalyzedUrlRef.current = sample.url;
-                    setQueryOrUrl(sample.url);
-                    setSuggestions([]);
-                    setDropdownOpen(false);
+                    setInputSilently(sample.url);
                     onAnalyzeYoutube(sample.url, {
                       title: sample.label,
                       artist: sample.artist,

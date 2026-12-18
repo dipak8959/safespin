@@ -145,7 +145,11 @@ export interface HealthResponse {
   rate_limit_rpm: number;
 }
 
-let useStandaloneMode = false;
+const IS_STATIC_HOST =
+  typeof window !== 'undefined' &&
+  (window.location.hostname.endsWith('.github.io') || window.location.protocol === 'file:');
+
+let useStandaloneMode = IS_STATIC_HOST;
 
 async function parseApiResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -164,11 +168,7 @@ async function parseApiResponse<T>(res: Response): Promise<T> {
 }
 
 export async function fetchHealth(): Promise<HealthResponse> {
-  const isStaticHost =
-    typeof window !== 'undefined' &&
-    (window.location.hostname.endsWith('.github.io') || window.location.protocol === 'file:');
-
-  if (!isStaticHost) {
+  if (!IS_STATIC_HOST) {
     try {
       const res = await fetch('/api/health');
       const contentType = res.headers.get('content-type') || '';
