@@ -376,7 +376,6 @@ async def search_songs(query: str, limit: int = 8) -> SearchResponse:
                 "https://itunes.apple.com/search",
                 params={
                     "term": cleaned,
-                    "media": "music",
                     "entity": "song",
                     "limit": min(limit, 8),
                 },

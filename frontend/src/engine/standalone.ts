@@ -302,6 +302,51 @@ function decodeHtmlEntities(str: string): string {
   return txt.value;
 }
 
+function fetchItunesJsonp(query: string): Promise<{ results?: any[] }> {
+  return new Promise((resolve, reject) => {
+    const cbName = `__sdgItunesCb_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const script = document.createElement('script');
+    let settled = false;
+
+    const cleanup = () => {
+      if (script.parentNode) script.parentNode.removeChild(script);
+      try {
+        delete (window as unknown as Record<string, unknown>)[cbName];
+      } catch {
+        (window as unknown as Record<string, unknown>)[cbName] = undefined;
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new Error('iTunes JSONP timed out'));
+    }, 6000);
+
+    (window as unknown as Record<string, unknown>)[cbName] = (payload: { results?: any[] }) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      resolve(payload || { results: [] });
+    };
+
+    script.onerror = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      reject(new Error('iTunes JSONP failed'));
+    };
+
+    script.async = true;
+    // Omit `media=music`: Apple's CDN redirects `media=music` to `musics://` on iOS browsers.
+    script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=8&callback=${encodeURIComponent(cbName)}`;
+    document.head.appendChild(script);
+  });
+}
+
 export async function standaloneSearchSongs(
   query: string,
   youtubeApiKey?: string
@@ -395,34 +440,46 @@ export async function standaloneSearchSongs(
 
   const itunesItems: SongSuggestion[] = [];
   try {
-    const resp = await fetch(
-      `https://itunes.apple.com/search?term=${encodeURIComponent(cleaned)}&media=music&entity=song&limit=8`
-    );
-    if (resp.ok) {
-      const json = await resp.json();
-      const seen = new Set(
-        matchedCurated.map((s) => `${s.title.toLowerCase()}::${s.artist.toLowerCase()}`)
+    let json: { results?: any[] } | null = null;
+    try {
+      // IMPORTANT: Omit `media=music` — Apple's Akamai CDN redirects `media=music`
+      // on iOS browsers (iPhone Safari/Chrome, iPad) to `musics://`, breaking fetch().
+      const resp = await fetch(
+        `https://itunes.apple.com/search?term=${encodeURIComponent(cleaned)}&entity=song&limit=8`
       );
-      for (const item of json.results || []) {
-        const track = String(item.trackName || '').trim();
-        const artist = String(item.artistName || '').trim();
-        if (!track || !artist) continue;
-        const key = `${track.toLowerCase()}::${artist.toLowerCase()}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        itunesItems.push({
-          title: track,
-          artist,
-          source: 'itunes_metadata',
-          video_id: null,
-          youtube_url: null,
-          audio_preview_url: typeof item.previewUrl === 'string' ? item.previewUrl : null,
-          youtube_search_url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${track} ${artist} official audio`)}`,
-          thumbnail_url: item.artworkUrl100 || null,
-          duration_seconds: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1000) : null,
-          demo_profile: item.trackExplicitness === 'explicit' ? 'explicit' : 'clean',
-        });
+      if (resp.ok) {
+        json = await resp.json();
       }
+    } catch {
+      // Fall back to JSONP if fetch fails (e.g. mobile WebKit CORS/edge quirk)
+    }
+
+    if (!json) {
+      json = await fetchItunesJsonp(cleaned);
+    }
+
+    const seen = new Set(
+      matchedCurated.map((s) => `${s.title.toLowerCase()}::${s.artist.toLowerCase()}`)
+    );
+    for (const item of json?.results || []) {
+      const track = String(item.trackName || '').trim();
+      const artist = String(item.artistName || '').trim();
+      if (!track || !artist) continue;
+      const key = `${track.toLowerCase()}::${artist.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      itunesItems.push({
+        title: track,
+        artist,
+        source: 'itunes_metadata',
+        video_id: null,
+        youtube_url: null,
+        audio_preview_url: typeof item.previewUrl === 'string' ? item.previewUrl : null,
+        youtube_search_url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${track} ${artist} official audio`)}`,
+        thumbnail_url: item.artworkUrl100 || null,
+        duration_seconds: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1000) : null,
+        demo_profile: item.trackExplicitness === 'explicit' ? 'explicit' : 'clean',
+      });
     }
   } catch {
     // keep curated results
