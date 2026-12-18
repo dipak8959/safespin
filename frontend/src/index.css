@@ -14,9 +14,9 @@
   --border-strong: #cfc8b8;
 
   /* Brand & Semantic Tokens */
-  --accent: #c4452b;
-  --accent-hover: #a73820;
-  --accent-soft: #faeae6;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff4ff;
 
   --safe-fg: #116b43;
   --safe-bg: #e7f6ee;
@@ -685,8 +685,14 @@ textarea {
 }
 
 .verdict-banner.EXPLICIT {
-  background: var(--danger-bg);
-  border-color: rgba(166, 30, 34, 0.24);
+  background: var(--bg-surface);
+  border-color: var(--border-strong);
+  border-left: 4px solid var(--danger-bar);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.verdict-banner.EXPLICIT .verdict-kicker {
   color: var(--danger-fg);
 }
 
@@ -1704,7 +1710,7 @@ textarea {
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
-  -webkit-tap-highlight-color: rgba(196, 85, 45, 0.14);
+  -webkit-tap-highlight-color: rgba(37, 99, 235, 0.12);
 }
 
 .suggestion-select-btn:focus-visible {
@@ -1759,7 +1765,7 @@ textarea {
   gap: 10px;
   padding: 11px 14px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(196, 85, 45, 0.28);
+  border: 1px solid rgba(37, 99, 235, 0.24);
   background: var(--accent-soft);
   color: var(--ink-primary);
   font-size: 0.86rem;
