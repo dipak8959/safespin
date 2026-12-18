@@ -17,40 +17,55 @@ import { ThresholdControls } from './components/ThresholdControls';
 import { LlmBenchmarkCard } from './components/LlmBenchmarkCard';
 import { ApiInspector } from './components/ApiInspector';
 
-const SESSION_GEMINI_KEY = 'song_decision_guard_gemini_key';
-const SESSION_YOUTUBE_KEY = 'song_decision_guard_youtube_key';
+const STORAGE_GEMINI_KEY = 'safespin_gemini_key';
+const STORAGE_YOUTUBE_KEY = 'safespin_youtube_key';
+const LEGACY_GEMINI_KEY = 'song_decision_guard_gemini_key';
+const LEGACY_YOUTUBE_KEY = 'song_decision_guard_youtube_key';
 
 type LastAnalysisTarget =
   | { kind: 'youtube'; url: string; meta?: { title?: string; artist?: string } }
   | { kind: 'audio_preview'; item: SongSuggestion }
   | { kind: 'text'; text: string };
 
-function readSession(key: string): string {
+function readStoredKey(primaryKey: string, legacyKey: string): string {
   try {
-    return window.sessionStorage.getItem(key) || '';
+    const localVal = window.localStorage.getItem(primaryKey) || window.localStorage.getItem(legacyKey);
+    if (localVal) return localVal;
+    // Migrate any key previously entered in sessionStorage
+    const sessionVal =
+      window.sessionStorage.getItem(primaryKey) || window.sessionStorage.getItem(legacyKey) || '';
+    if (sessionVal) {
+      window.localStorage.setItem(primaryKey, sessionVal);
+      return sessionVal;
+    }
+    return '';
   } catch {
     return '';
   }
 }
 
-function writeSession(key: string, val: string): void {
+function writeStoredKey(primaryKey: string, legacyKey: string, val: string): void {
+  const cleaned = val.trim();
   try {
-    if (val.trim()) {
-      window.sessionStorage.setItem(key, val.trim());
+    if (cleaned) {
+      window.localStorage.setItem(primaryKey, cleaned);
     } else {
-      window.sessionStorage.removeItem(key);
+      window.localStorage.removeItem(primaryKey);
+      window.localStorage.removeItem(legacyKey);
     }
+    window.sessionStorage.removeItem(primaryKey);
+    window.sessionStorage.removeItem(legacyKey);
   } catch {
-    // sessionStorage unavailable
+    // storage unavailable
   }
 }
 
 export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [simulate, setSimulate] = useState(true);
+  const [byokKey, setByokKey] = useState(() => readStoredKey(STORAGE_GEMINI_KEY, LEGACY_GEMINI_KEY));
+  const [ytKey, setYtKey] = useState(() => readStoredKey(STORAGE_YOUTUBE_KEY, LEGACY_YOUTUBE_KEY));
+  const [simulate, setSimulate] = useState(() => !readStoredKey(STORAGE_GEMINI_KEY, LEGACY_GEMINI_KEY).trim());
   const [compareWithLlm, setCompareWithLlm] = useState(true);
-  const [byokKey, setByokKey] = useState(() => readSession(SESSION_GEMINI_KEY));
-  const [ytKey, setYtKey] = useState(() => readSession(SESSION_YOUTUBE_KEY));
   const [showKeyModal, setShowKeyModal] = useState(false);
 
   const [mode, setMode] = useState<'youtube' | 'text'>('youtube');
@@ -71,7 +86,7 @@ export default function App() {
       if (h.runtime === 'fastapi') {
         setSimulate(!h.gemini_configured);
       } else {
-        setSimulate(!byokKey.trim());
+        setSimulate(!readStoredKey(STORAGE_GEMINI_KEY, LEGACY_GEMINI_KEY).trim());
       }
     });
   }, []);
@@ -88,12 +103,23 @@ export default function App() {
 
   const handleByokChange = (val: string) => {
     setByokKey(val);
-    writeSession(SESSION_GEMINI_KEY, val);
+    writeStoredKey(STORAGE_GEMINI_KEY, LEGACY_GEMINI_KEY, val);
+    if (val.trim()) {
+      setSimulate(false);
+    }
   };
 
   const handleYtKeyChange = (val: string) => {
     setYtKey(val);
-    writeSession(SESSION_YOUTUBE_KEY, val);
+    writeStoredKey(STORAGE_YOUTUBE_KEY, LEGACY_YOUTUBE_KEY, val);
+  };
+
+  const handleClearStoredKeys = () => {
+    setByokKey('');
+    setYtKey('');
+    writeStoredKey(STORAGE_GEMINI_KEY, LEGACY_GEMINI_KEY, '');
+    writeStoredKey(STORAGE_YOUTUBE_KEY, LEGACY_YOUTUBE_KEY, '');
+    setSimulate(true);
   };
 
   const isStandalone = health?.runtime === 'standalone';
@@ -429,10 +455,11 @@ export default function App() {
               <div className="modal-title-group">
                 <KeyRound size={18} />
                 <div>
-                  <h2 id="api-keys-modal-title">Browser API Keys (Session Only)</h2>
+                  <h2 id="api-keys-modal-title">API Keys (Saved on This Device)</h2>
                   <p>
-                    Stored only in this tab&apos;s <code>sessionStorage</code> — never committed to
-                    GitHub or sent to any third-party server.
+                    Saved only in this browser&apos;s <code>localStorage</code> so it survives
+                    refreshes &amp; restarts — never committed to GitHub or sent to any third-party
+                    server.
                   </p>
                 </div>
               </div>
@@ -454,7 +481,7 @@ export default function App() {
                     <strong>Gemini API Key</strong> (Free Tier — for Live Mode &amp; LLM Benchmark)
                   </label>
                   <span className={`key-pill ${hasLiveKey ? 'set' : ''}`}>
-                    {hasLiveKey ? 'Saved in session' : 'Not set'}
+                    {hasLiveKey ? 'Saved on device' : 'Not set'}
                   </span>
                 </div>
                 <div className="modal-input-row">
@@ -486,7 +513,7 @@ export default function App() {
                     <strong>YouTube Data API v3 Key</strong> (Optional — Full-Video Search)
                   </label>
                   <span className={`key-pill ${hasYoutubeKey ? 'set' : ''}`}>
-                    {hasYoutubeKey ? 'Saved in session' : 'Optional'}
+                    {hasYoutubeKey ? 'Saved on device' : 'Optional'}
                   </span>
                 </div>
                 <div className="modal-input-row">
@@ -516,21 +543,37 @@ export default function App() {
               <span className="compliance-note">
                 Free tier requires no credit card ($0).
               </span>
-              <button
-                id="save-keys-modal-btn"
-                type="button"
-                className="btn-primary"
-                style={{ minHeight: '38px', padding: '0 18px' }}
-                onClick={() => {
-                  setError(null);
-                  setShowKeyModal(false);
-                  if (!simulate && byokKey.trim() && lastTargetRef.current && result?.source !== 'live_gemini_decision_2') {
-                    void runAnalysis(lastTargetRef.current, false);
-                  }
-                }}
-              >
-                Done
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {(hasLiveKey || hasYoutubeKey) && (
+                  <button
+                    id="clear-keys-modal-btn"
+                    type="button"
+                    className="btn-secondary"
+                    style={{ minHeight: '38px' }}
+                    onClick={handleClearStoredKeys}
+                  >
+                    Clear Keys
+                  </button>
+                )}
+                <button
+                  id="save-keys-modal-btn"
+                  type="button"
+                  className="btn-primary"
+                  style={{ minHeight: '38px', padding: '0 18px' }}
+                  onClick={() => {
+                    setError(null);
+                    setShowKeyModal(false);
+                    if (byokKey.trim()) {
+                      setSimulate(false);
+                      if (lastTargetRef.current && result?.source !== 'live_gemini_decision_2') {
+                        void runAnalysis(lastTargetRef.current, false);
+                      }
+                    }
+                  }}
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </div>
         </div>
