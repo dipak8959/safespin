@@ -248,7 +248,7 @@ export default function App() {
             <span className="brand-mark" aria-hidden="true">
               <Radio size={17} />
             </span>
-            <h1>Song Decision Guard</h1>
+            <h1>SafeSpin</h1>
           </div>
           <p className="brand-subtitle">
             Calibrated song profanity &amp; kid-safety lab powered by{' '}

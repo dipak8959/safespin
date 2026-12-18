@@ -1,4 +1,4 @@
-"""FastAPI entry point for Song Decision Guard (Gemini Decision 2)."""
+"""FastAPI entry point for SafeSpin (Gemini Decision 2)."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from backend.services.youtube import (
 )
 
 app = FastAPI(
-    title="Song Decision Guard — Gemini Decision 2 API",
+    title="SafeSpin — Gemini Decision 2 API",
     description=(
         "Educational open-source backend demonstrating Google Gemini Decision 2 "
         "(noul, choice, score) with Buffett/Munger inversion guardrails."

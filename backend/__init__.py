@@ -1,1 +1,1 @@
-"""Song Decision Guard backend package."""
+"""SafeSpin backend package."""

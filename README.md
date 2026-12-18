@@ -1,4 +1,4 @@
-# Song Decision Guard — Gemini Decision 2 Lab
+# SafeSpin — Gemini Decision 2 Lab
 
 **Live Demo (GitHub Pages):** https://dipak8959.github.io/song-decision-guard/
 

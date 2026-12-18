@@ -1,4 +1,4 @@
-"""Pydantic request/response models for Song Decision Guard."""
+"""Pydantic request/response models for SafeSpin."""
 
 from __future__ import annotations
 
