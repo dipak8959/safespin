@@ -7,11 +7,12 @@ import {
   reEvaluateVerdict,
   type AnalyzeResponse,
   type HealthResponse,
+  type SongSuggestion,
   type ThresholdConfig,
 } from './api/client';
 import { SearchBar } from './components/SearchBar';
 import { VerdictPanel } from './components/VerdictPanel';
-import { VideoPreview } from './components/VideoPreview';
+import { AudioPreviewCard, VideoPreview } from './components/VideoPreview';
 import { ThresholdControls } from './components/ThresholdControls';
 import { ApiInspector } from './components/ApiInspector';
 
@@ -89,6 +90,30 @@ export default function App() {
         youtube_url: url,
         song_title: meta?.title,
         artist: meta?.artist,
+        simulate,
+        thresholds,
+        byokApiKey: byokKey,
+      });
+      setResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Evaluation failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAnalyzeAudioPreview = async (item: SongSuggestion) => {
+    if (!item.audio_preview_url) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await analyzeSong({
+        mode: 'audio_preview',
+        audio_preview_url: item.audio_preview_url,
+        song_title: item.title,
+        artist: item.artist,
+        thumbnail_url: item.thumbnail_url || undefined,
+        youtube_search_url: item.youtube_search_url,
         simulate,
         thresholds,
         byokApiKey: byokKey,
@@ -286,6 +311,7 @@ export default function App() {
           youtubeApiKey={ytKey}
           onOpenKeyPanel={isStandalone ? () => setShowKeyPanel(true) : undefined}
           onAnalyzeYoutube={handleAnalyzeYoutube}
+          onAnalyzeAudioPreview={handleAnalyzeAudioPreview}
           onAnalyzeText={handleAnalyzeText}
         />
 
@@ -325,6 +351,7 @@ export default function App() {
 
               <div className="stack-col">
                 {result.video_meta && <VideoPreview meta={result.video_meta} />}
+                {result.audio_meta && <AudioPreviewCard meta={result.audio_meta} />}
                 <ThresholdControls
                   thresholds={thresholds}
                   onChange={handleThresholdChange}

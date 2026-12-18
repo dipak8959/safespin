@@ -38,6 +38,14 @@ export interface VideoMetadata {
   duration_seconds?: number | null;
 }
 
+export interface AudioPreviewMetadata {
+  preview_url: string;
+  title: string;
+  artist: string;
+  thumbnail_url?: string | null;
+  youtube_search_url?: string | null;
+}
+
 export interface QuestionAnswer {
   key: string;
   label: string;
@@ -67,6 +75,7 @@ export interface AnalyzeResponse {
   input_tokens?: number | null;
   output_tokens: number;
   video_meta?: VideoMetadata | null;
+  audio_meta?: AudioPreviewMetadata | null;
   verdict: Verdict;
   answers: Record<string, QuestionAnswer>;
   thresholds_used: ThresholdConfig;
@@ -80,6 +89,7 @@ export interface SongSuggestion {
   source: 'youtube_api' | 'itunes_metadata' | 'curated_demo';
   video_id?: string | null;
   youtube_url?: string | null;
+  audio_preview_url?: string | null;
   youtube_search_url: string;
   thumbnail_url?: string | null;
   duration_seconds?: number | null;
@@ -163,11 +173,14 @@ export async function searchSongs(
 }
 
 export async function analyzeSong(payload: {
-  mode: 'youtube' | 'text';
+  mode: 'youtube' | 'audio_preview' | 'text';
   youtube_url?: string;
+  audio_preview_url?: string;
   text_content?: string;
   song_title?: string;
   artist?: string;
+  thumbnail_url?: string;
+  youtube_search_url?: string;
   simulate: boolean;
   thresholds: ThresholdConfig;
   byokApiKey?: string;

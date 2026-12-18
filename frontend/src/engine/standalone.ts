@@ -415,6 +415,7 @@ export async function standaloneSearchSongs(
           source: 'itunes_metadata',
           video_id: null,
           youtube_url: null,
+          audio_preview_url: typeof item.previewUrl === 'string' ? item.previewUrl : null,
           youtube_search_url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${track} ${artist} official audio`)}`,
           thumbnail_url: item.artworkUrl100 || null,
           duration_seconds: item.trackTimeMillis ? Math.round(item.trackTimeMillis / 1000) : null,
@@ -667,10 +668,29 @@ function parseRawAnswers(rawAnswers: Record<string, any>): Record<string, Questi
   return out;
 }
 
+function validateAudioPreviewUrl(rawUrl: string): string {
+  const cleaned = rawUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(cleaned);
+  } catch {
+    throw new Error('Invalid audio preview URL.');
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (
+    parsed.protocol !== 'https:' ||
+    (!host.endsWith('.itunes.apple.com') && !host.endsWith('.mzstatic.com'))
+  ) {
+    throw new Error('Only official HTTPS Apple iTunes audio preview URLs are permitted.');
+  }
+  return cleaned;
+}
+
 function buildSimulatedResponse(
-  mode: 'youtube' | 'text',
+  mode: 'youtube' | 'audio_preview' | 'text',
   videoMeta: VideoMetadata | null,
-  textContent?: string
+  textContent?: string,
+  songTitle?: string
 ): { rawResponse: Record<string, unknown>; inputTokens: number } {
   let profile: 'clean' | 'borderline' | 'explicit' = 'clean';
   if (videoMeta) {
@@ -682,6 +702,10 @@ function buildSimulatedResponse(
       if (/explicit|uncensored|parental|nsfw/.test(t)) profile = 'explicit';
       else if (/rhapsody|dark|remix|live|instrumental/.test(t)) profile = 'borderline';
     }
+  } else if (mode === 'audio_preview') {
+    const t = (songTitle || '').toLowerCase();
+    if (/explicit|uncensored|fuck|shit|bitch|killing|lose yourself/.test(t)) profile = 'explicit';
+    else if (/rhapsody|dark|night|hell|blood/.test(t)) profile = 'borderline';
   } else if (textContent) {
     const t = textContent.toLowerCase();
     if (/\b(fuck|fucking|shit|bitch|asshole|motherfucker|bastard)\b/.test(t)) profile = 'explicit';
@@ -712,7 +736,12 @@ function buildSimulatedResponse(
         legend: SEVERITY_LEGEND,
       },
     };
-    inputTokens = mode === 'youtube' ? 24800 : Math.max(280, Math.round((textContent?.length || 0) / 4));
+    inputTokens =
+      mode === 'youtube'
+        ? 24800
+        : mode === 'audio_preview'
+          ? 1480
+          : Math.max(280, Math.round((textContent?.length || 0) / 4));
   } else if (profile === 'borderline') {
     rawAnswers = {
       contains_profanity: { type: 'noul', noul: 0.21, confidence: 0.79 },
@@ -734,7 +763,12 @@ function buildSimulatedResponse(
         legend: SEVERITY_LEGEND,
       },
     };
-    inputTokens = mode === 'youtube' ? 26400 : Math.max(260, Math.round((textContent?.length || 0) / 4));
+    inputTokens =
+      mode === 'youtube'
+        ? 26400
+        : mode === 'audio_preview'
+          ? 1520
+          : Math.max(260, Math.round((textContent?.length || 0) / 4));
   } else {
     rawAnswers = {
       contains_profanity: { type: 'noul', noul: 0.014, confidence: 0.986 },
@@ -756,7 +790,12 @@ function buildSimulatedResponse(
         legend: SEVERITY_LEGEND,
       },
     };
-    inputTokens = mode === 'youtube' ? 23178 : Math.max(240, Math.round((textContent?.length || 0) / 4));
+    inputTokens =
+      mode === 'youtube'
+        ? 23178
+        : mode === 'audio_preview'
+          ? 1460
+          : Math.max(240, Math.round((textContent?.length || 0) / 4));
   }
 
   return {
@@ -771,19 +810,42 @@ function buildSimulatedResponse(
 }
 
 export async function standaloneAnalyzeSong(payload: {
-  mode: 'youtube' | 'text';
+  mode: 'youtube' | 'audio_preview' | 'text';
   youtube_url?: string;
+  audio_preview_url?: string;
   text_content?: string;
   song_title?: string;
   artist?: string;
+  thumbnail_url?: string;
+  youtube_search_url?: string;
   simulate: boolean;
   thresholds: ThresholdConfig;
   byokApiKey?: string;
 }): Promise<AnalyzeResponse> {
   let videoMeta: VideoMetadata | null = null;
+  let audioMeta: {
+    preview_url: string;
+    title: string;
+    artist: string;
+    thumbnail_url?: string | null;
+    youtube_search_url?: string | null;
+  } | null = null;
+
   if (payload.mode === 'youtube') {
     if (!payload.youtube_url) throw new Error('Please enter a YouTube or YouTube Music URL.');
     videoMeta = await fetchYoutubeOEmbed(payload.youtube_url, payload.song_title, payload.artist);
+  } else if (payload.mode === 'audio_preview') {
+    if (!payload.audio_preview_url) {
+      throw new Error('No audio preview URL available for this song.');
+    }
+    const validPreview = validateAudioPreviewUrl(payload.audio_preview_url);
+    audioMeta = {
+      preview_url: validPreview,
+      title: payload.song_title || 'Song Audio Preview',
+      artist: payload.artist || 'Unknown Artist',
+      thumbnail_url: payload.thumbnail_url || null,
+      youtube_search_url: payload.youtube_search_url || null,
+    };
   } else if (!payload.text_content || payload.text_content.trim().length < 10) {
     throw new Error('Please enter at least 10 characters of text to evaluate.');
   }
@@ -801,16 +863,28 @@ export async function standaloneAnalyzeSong(payload: {
             resolution: 'low',
           },
         ]
-      : [
-          {
-            type: 'text',
-            text: 'Task context: Evaluate ONLY the sung or spoken lyrics/vocals in the attached text.',
-          },
-          {
-            type: 'text',
-            text: (payload.text_content || '').trim(),
-          },
-        ];
+      : payload.mode === 'audio_preview' && audioMeta
+        ? [
+            {
+              type: 'text',
+              text: 'Task context: Evaluate ONLY the sung or spoken lyrics/vocals in this official 30-second song audio preview.',
+            },
+            {
+              type: 'audio',
+              uri: audioMeta.preview_url,
+              mime_type: 'audio/m4a',
+            },
+          ]
+        : [
+            {
+              type: 'text',
+              text: 'Task context: Evaluate ONLY the sung or spoken lyrics/vocals in the attached text.',
+            },
+            {
+              type: 'text',
+              text: (payload.text_content || '').trim(),
+            },
+          ];
 
   const requestBody = {
     model: 'gemini-decision-2',
@@ -818,7 +892,9 @@ export async function standaloneAnalyzeSong(payload: {
     questions: SONG_DECISION_QUESTIONS,
   };
 
-  const cacheKey = `${payload.mode}:${payload.simulate}:${videoMeta?.video_id ?? payload.text_content?.trim()}`;
+  const cacheId =
+    videoMeta?.video_id ?? audioMeta?.preview_url ?? payload.text_content?.trim() ?? '';
+  const cacheKey = `${payload.mode}:${payload.simulate}:${cacheId}`;
   const cached = scoreCache.get(cacheKey);
   if (cached) {
     const answers = parseRawAnswers((cached.rawResponse as any).answers || {});
@@ -830,6 +906,7 @@ export async function standaloneAnalyzeSong(payload: {
       input_tokens: cached.inputTokens,
       output_tokens: 0,
       video_meta: videoMeta,
+      audio_meta: audioMeta,
       verdict: evaluateVerdictLocal(answers, payload.thresholds),
       answers,
       thresholds_used: payload.thresholds,
@@ -844,7 +921,12 @@ export async function standaloneAnalyzeSong(payload: {
   let source: 'live_gemini_decision_2' | 'simulator';
 
   if (payload.simulate) {
-    const sim = buildSimulatedResponse(payload.mode, videoMeta, payload.text_content);
+    const sim = buildSimulatedResponse(
+      payload.mode,
+      videoMeta,
+      payload.text_content,
+      payload.song_title
+    );
     rawResponse = sim.rawResponse;
     inputTokens = sim.inputTokens;
     source = 'simulator';
@@ -890,6 +972,7 @@ export async function standaloneAnalyzeSong(payload: {
     input_tokens: inputTokens,
     output_tokens: 0,
     video_meta: videoMeta,
+    audio_meta: audioMeta,
     verdict: evaluateVerdictLocal(answers, payload.thresholds),
     answers,
     thresholds_used: payload.thresholds,

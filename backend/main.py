@@ -13,6 +13,7 @@ from backend.config import settings
 from backend.models import (
     AnalyzeRequest,
     AnalyzeResponse,
+    AudioPreviewMetadataDTO,
     HealthResponse,
     QuestionAnswerDTO,
     SearchResponse,
@@ -26,6 +27,7 @@ from backend.services.youtube import (
     VideoPolicyError,
     fetch_video_metadata,
     search_songs,
+    validate_audio_preview_url,
 )
 
 app = FastAPI(
@@ -102,11 +104,12 @@ async def search(
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)
 async def analyze(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
-    """Evaluate a hosted YouTube song URL (or text fallback) with Gemini Decision 2."""
+    """Evaluate a hosted YouTube song URL, 30s audio preview, or text fallback with Gemini Decision 2."""
     client_ip = request.client.host if request.client else "unknown"
     _enforce_rate_limit(client_ip)
 
     video_meta = None
+    audio_meta = None
     if payload.mode == "youtube":
         if not payload.youtube_url:
             raise HTTPException(status_code=400, detail="youtube_url is required in youtube mode.")
@@ -121,6 +124,20 @@ async def analyze(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except VideoPolicyError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+    elif payload.mode == "audio_preview":
+        if not payload.audio_preview_url:
+            raise HTTPException(status_code=400, detail="audio_preview_url is required in audio_preview mode.")
+        try:
+            valid_url = validate_audio_preview_url(payload.audio_preview_url)
+        except InvalidYouTubeURLError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        audio_meta = AudioPreviewMetadataDTO(
+            preview_url=valid_url,
+            title=payload.song_title or "Audio Preview",
+            artist=payload.artist or "Unknown Artist",
+            thumbnail_url=payload.thumbnail_url,
+            youtube_search_url=payload.youtube_search_url,
+        )
     else:
         text = (payload.text_content or "").strip()
         if len(text) < 10:
@@ -130,7 +147,7 @@ async def analyze(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
             )
 
     try:
-        return await run_song_decision(payload, video_meta)
+        return await run_song_decision(payload, video_meta, audio_meta)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001 - surface exact API diagnostics cleanly

@@ -405,6 +405,7 @@ async def search_songs(query: str, limit: int = 8) -> SearchResponse:
                         source="itunes_metadata",
                         video_id=None,
                         youtube_url=None,
+                        audio_preview_url=item.get("previewUrl"),
                         youtube_search_url=f"https://www.youtube.com/results?search_query={search_q}",
                         thumbnail_url=item.get("artworkUrl100"),
                         duration_seconds=int(duration_ms / 1000) if duration_ms else None,
@@ -421,3 +422,17 @@ async def search_songs(query: str, limit: int = 8) -> SearchResponse:
         has_youtube_api_key=settings.has_youtube_key,
         suggestions=combined,
     )
+
+
+def validate_audio_preview_url(raw_url: str) -> str:
+    """Allow only official Apple iTunes HTTPS hosted preview audio URLs (SSRF prevention)."""
+    cleaned = (raw_url or "").strip()
+    parsed = urlparse(cleaned)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not (
+        host.endswith(".itunes.apple.com") or host.endswith(".mzstatic.com")
+    ):
+        raise InvalidYouTubeURLError(
+            "Only official HTTPS Apple iTunes audio preview URLs are permitted for audio preview mode."
+        )
+    return cleaned

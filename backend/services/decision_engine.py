@@ -367,6 +367,7 @@ def _simulate_raw_response(
 def _build_input_blocks(
     req: AnalyzeRequest,
     video_meta: Optional[VideoMetadataDTO],
+    audio_meta: Optional[Any] = None,
 ) -> list[dict[str, Any]]:
     """Construct multimodal DecisionInputContent blocks.
 
@@ -389,6 +390,15 @@ def _build_input_blocks(
                 "resolution": "low",
             },
         ]
+    if req.mode == "audio_preview" and audio_meta is not None:
+        return [
+            grounding,
+            {
+                "type": "audio",
+                "uri": audio_meta.preview_url,
+                "mime_type": "audio/m4a",
+            },
+        ]
     return [
         grounding,
         {
@@ -401,9 +411,10 @@ def _build_input_blocks(
 async def run_song_decision(
     req: AnalyzeRequest,
     video_meta: Optional[VideoMetadataDTO],
+    audio_meta: Optional[Any] = None,
 ) -> AnalyzeResponse:
     """Evaluate a song using Gemini Decision 2 (or explicit Simulator Mode)."""
-    input_blocks = _build_input_blocks(req, video_meta)
+    input_blocks = _build_input_blocks(req, video_meta, audio_meta)
     raw_request = {
         "model": settings.model_name,
         "api_version": settings.api_version,
@@ -414,7 +425,11 @@ async def run_song_decision(
     cache_id = (
         video_meta.video_id
         if req.mode == "youtube" and video_meta
-        else (req.text_content or "").strip()
+        else (
+            audio_meta.preview_url
+            if req.mode == "audio_preview" and audio_meta
+            else (req.text_content or "").strip()
+        )
     )
     cache_key = _build_cache_key(req.mode, cache_id, req.simulate)
     cached_entry = decision_cache.get(cache_key)
@@ -430,6 +445,7 @@ async def run_song_decision(
             input_tokens=cached_entry["input_tokens"],
             output_tokens=0,
             video_meta=video_meta,
+            audio_meta=audio_meta,
             verdict=verdict,
             answers=answers,
             thresholds_used=req.thresholds,
@@ -485,6 +501,7 @@ async def run_song_decision(
         input_tokens=input_tokens,
         output_tokens=0,
         video_meta=video_meta,
+        audio_meta=audio_meta,
         verdict=verdict,
         answers=answers,
         thresholds_used=req.thresholds,

@@ -23,11 +23,14 @@ class ThresholdConfig(BaseModel):
 class AnalyzeRequest(BaseModel):
     """Input payload for evaluating a song via Gemini Decision 2."""
 
-    mode: Literal["youtube", "text"] = "youtube"
+    mode: Literal["youtube", "audio_preview", "text"] = "youtube"
     youtube_url: Optional[str] = Field(default=None, max_length=500)
+    audio_preview_url: Optional[str] = Field(default=None, max_length=1000)
     text_content: Optional[str] = Field(default=None, max_length=12_000)
     song_title: Optional[str] = Field(default=None, max_length=200)
     artist: Optional[str] = Field(default=None, max_length=200)
+    thumbnail_url: Optional[str] = Field(default=None, max_length=1000)
+    youtube_search_url: Optional[str] = Field(default=None, max_length=1000)
     simulate: bool = False
     thresholds: ThresholdConfig = Field(default_factory=ThresholdConfig)
 
@@ -42,6 +45,16 @@ class VideoMetadataDTO(BaseModel):
     author: Optional[str] = None
     thumbnail_url: str
     duration_seconds: Optional[int] = None
+
+
+class AudioPreviewMetadataDTO(BaseModel):
+    """Sanitized public metadata for an official 30-second hosted audio preview."""
+
+    preview_url: str
+    title: str
+    artist: str
+    thumbnail_url: Optional[str] = None
+    youtube_search_url: Optional[str] = None
 
 
 class QuestionAnswerDTO(BaseModel):
@@ -79,6 +92,7 @@ class AnalyzeResponse(BaseModel):
     input_tokens: Optional[int] = None
     output_tokens: int = 0
     video_meta: Optional[VideoMetadataDTO] = None
+    audio_meta: Optional[AudioPreviewMetadataDTO] = None
     verdict: VerdictDTO
     answers: dict[str, QuestionAnswerDTO]
     thresholds_used: ThresholdConfig
@@ -94,6 +108,7 @@ class SongSuggestionDTO(BaseModel):
     source: Literal["youtube_api", "itunes_metadata", "curated_demo"]
     video_id: Optional[str] = None
     youtube_url: Optional[str] = None
+    audio_preview_url: Optional[str] = None
     youtube_search_url: str
     thumbnail_url: Optional[str] = None
     duration_seconds: Optional[int] = None

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   ExternalLink,
   FileText,
+  Headphones,
   Loader2,
   Music,
   Play,
@@ -18,6 +19,7 @@ interface SearchBarProps {
   youtubeApiKey?: string;
   onOpenKeyPanel?: () => void;
   onAnalyzeYoutube: (url: string, meta?: { title?: string; artist?: string }) => void;
+  onAnalyzeAudioPreview: (item: SongSuggestion) => void;
   onAnalyzeText: (text: string) => void;
 }
 
@@ -59,6 +61,7 @@ export function SearchBar({
   youtubeApiKey,
   onOpenKeyPanel,
   onAnalyzeYoutube,
+  onAnalyzeAudioPreview,
   onAnalyzeText,
 }: SearchBarProps) {
   const [queryOrUrl, setQueryOrUrl] = useState('');
@@ -68,6 +71,7 @@ export function SearchBar({
   const [searching, setSearching] = useState(false);
 
   const isDirectUrl = YOUTUBE_URL_PATTERN.test(queryOrUrl.trim());
+  const topAnalyzable = suggestions.find((s) => Boolean(s.youtube_url || s.audio_preview_url));
 
   useEffect(() => {
     if (mode !== 'youtube') return;
@@ -93,6 +97,21 @@ export function SearchBar({
     return () => window.clearTimeout(timer);
   }, [queryOrUrl, isDirectUrl, mode, youtubeApiKey]);
 
+  const handleSelectSuggestion = (item: SongSuggestion) => {
+    if (item.youtube_url) {
+      setQueryOrUrl(item.youtube_url);
+      setSuggestions([]);
+      onAnalyzeYoutube(item.youtube_url, {
+        title: item.title,
+        artist: item.artist,
+      });
+    } else if (item.audio_preview_url) {
+      setQueryOrUrl(`${item.title} — ${item.artist}`);
+      setSuggestions([]);
+      onAnalyzeAudioPreview(item);
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (mode === 'youtube') {
@@ -102,19 +121,11 @@ export function SearchBar({
         onAnalyzeYoutube(trimmed);
         return;
       }
-      // If the top suggestion already has a canonical YouTube URL, analyze it directly
-      const firstWithUrl = suggestions.find((s) => s.youtube_url);
-      if (firstWithUrl?.youtube_url) {
-        setQueryOrUrl(firstWithUrl.youtube_url);
-        onAnalyzeYoutube(firstWithUrl.youtube_url, {
-          title: firstWithUrl.title,
-          artist: firstWithUrl.artist,
-        });
+      if (topAnalyzable) {
+        handleSelectSuggestion(topAnalyzable);
       }
-    } else {
-      if (textInput.trim().length >= 10) {
-        onAnalyzeText(textInput.trim());
-      }
+    } else if (textInput.trim().length >= 10) {
+      onAnalyzeText(textInput.trim());
     }
   };
 
@@ -131,7 +142,7 @@ export function SearchBar({
             onClick={() => onModeChange('youtube')}
           >
             <Music size={15} />
-            YouTube Song / URL
+            Song Search / YouTube URL
           </button>
           <button
             id="tab-text-mode"
@@ -148,7 +159,7 @@ export function SearchBar({
 
         <span className="compliance-note">
           <ShieldCheck size={15} />
-          Hosted URLs &amp; official embeds only — zero downloading
+          Hosted streams &amp; official embeds only — zero downloading
         </span>
       </div>
 
@@ -164,7 +175,7 @@ export function SearchBar({
                   className="text-input"
                   value={queryOrUrl}
                   onChange={(e) => setQueryOrUrl(e.target.value)}
-                  placeholder="Search a song title (e.g. Here Comes The Sun) or paste a YouTube / YouTube Music URL..."
+                  placeholder="Type any song name (instant 30s audio analysis) or paste a full YouTube URL..."
                   autoComplete="off"
                 />
               </div>
@@ -172,10 +183,7 @@ export function SearchBar({
                 id="analyze-submit-btn"
                 type="submit"
                 className="btn-primary"
-                disabled={
-                  loading ||
-                  (!isDirectUrl && !suggestions.some((s) => Boolean(s.youtube_url)))
-                }
+                disabled={loading || (!isDirectUrl && !topAnalyzable)}
               >
                 {loading ? (
                   <>
@@ -202,12 +210,12 @@ export function SearchBar({
                 <div className="suggestions-header">
                   <span>
                     {searchProvider === 'youtube_api'
-                      ? 'Official YouTube Data API v3 Matches'
-                      : 'Open Music Metadata Matches'}
+                      ? 'Official YouTube Matches (Full Track)'
+                      : 'Click any song to analyze its official 30s audio preview'}
                   </span>
                   <span>
                     {hasYoutubeKey ? (
-                      'Click Analyze on any track'
+                      'Full YouTube search active'
                     ) : onOpenKeyPanel ? (
                       <button
                         type="button"
@@ -224,10 +232,10 @@ export function SearchBar({
                           padding: 0,
                         }}
                       >
-                        Add YouTube API Key for 1-click search
+                        Optional: add YouTube Key for full-video search
                       </button>
                     ) : (
-                      'Add YOUTUBE_API_KEY in .env for direct YouTube search, or open & paste URL'
+                      'Or paste a YouTube URL for full-song analysis'
                     )}
                   </span>
                 </div>
@@ -262,18 +270,34 @@ export function SearchBar({
                             type="button"
                             className="btn-secondary"
                             disabled={loading}
-                            onClick={() => {
-                              setQueryOrUrl(item.youtube_url || '');
-                              setSuggestions([]);
-                              onAnalyzeYoutube(item.youtube_url!, {
-                                title: item.title,
-                                artist: item.artist,
-                              });
-                            }}
+                            onClick={() => handleSelectSuggestion(item)}
                           >
                             <Play size={13} />
-                            Analyze
+                            Analyze Full
                           </button>
+                        ) : item.audio_preview_url ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              disabled={loading}
+                              onClick={() => handleSelectSuggestion(item)}
+                              title="Evaluate official 30s Apple audio preview directly with Gemini Decision 2"
+                            >
+                              <Headphones size={13} />
+                              Analyze 30s
+                            </button>
+                            <a
+                              href={item.youtube_search_url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="btn-secondary"
+                              title="Find full song on YouTube"
+                            >
+                              YouTube
+                              <ExternalLink size={12} />
+                            </a>
+                          </>
                         ) : (
                           <a
                             href={item.youtube_search_url}
@@ -293,7 +317,7 @@ export function SearchBar({
             )}
 
             <div className="samples-row">
-              <span className="samples-label">Try a sample track:</span>
+              <span className="samples-label">Try a full YouTube sample:</span>
               {QUICK_SAMPLES.map((sample) => (
                 <button
                   key={sample.url}
@@ -322,9 +346,17 @@ export function SearchBar({
               className="lyrics-textarea"
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
-              placeholder="Paste sample lyrics, a poem, or spoken-word transcript here to test Gemini Decision 2 directly on text (useful when a YouTube video is private or region-locked)..."
+              placeholder="Paste sample lyrics, a poem, or spoken-word transcript here to test Gemini Decision 2 directly on text..."
             />
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '12px',
+                flexWrap: 'wrap',
+              }}
+            >
               <div className="samples-row" style={{ marginTop: 0 }}>
                 <span className="samples-label">Quick text:</span>
                 <button
