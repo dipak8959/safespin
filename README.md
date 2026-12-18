@@ -1,6 +1,6 @@
 # SafeSpin — Gemini Decision 2 Lab
 
-**Live Demo (GitHub Pages):** https://dipak8959.github.io/song-decision-guard/
+**Live Demo (GitHub Pages):** https://dipak8959.github.io/safespin/
 
 An open-source (MIT) educational React + FastAPI application demonstrating **Google Gemini Decision 2 (`gemini-decision-2`)** via the Decisions API (`v1beta`).
 
@@ -8,7 +8,7 @@ Evaluate whether a song contains foul language and estimate its kid-safety proba
 
 ## Two Ways to Run
 
-1. **GitHub Pages (Live Static Demo):** Open https://dipak8959.github.io/song-decision-guard/
+1. **GitHub Pages (Live Static Demo):** Open https://dipak8959.github.io/safespin/
    - **Simulator Mode** works immediately with zero API key.
    - **Live API Mode (BYOK):** Paste your own free Google AI Studio key (kept strictly in browser `sessionStorage`, never stored on GitHub) to evaluate real hosted YouTube URLs directly via `gemini-decision-2`.
 2. **Full-Stack Local Mode (FastAPI + React):** Run the Python backend with server-side `.env` secrets, rate limiting, and `google-genai >= 3.2.0`.
