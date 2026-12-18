@@ -220,3 +220,35 @@ def test_api_blocks_ssrf_url() -> None:
         json={"mode": "youtube", "youtube_url": "http://169.254.169.254/latest", "simulate": True},
     )
     assert resp.status_code == 400
+
+
+def test_clean_track_query_and_llm_benchmark_metrics() -> None:
+    from backend.services.llm_benchmark import build_comparison_metrics, clean_track_query
+
+    track, artist = clean_track_query(
+        "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)",
+        "RickAstleyVEVO",
+    )
+    assert track == "Never Gonna Give You Up"
+    assert artist == "Rick Astley"
+
+    answers = _make_answers()
+    verdict = evaluate_verdict(answers, ThresholdConfig())
+    llm_raw = {
+        "contains_profanity": 0.01,
+        "contains_slurs_or_hate": 0.0,
+        "contains_sexual_explicit": 0.01,
+        "contains_violence_drugs": 0.01,
+        "kid_safe_overall": 0.98,
+        "audience_rating": "all_ages",
+        "profanity_severity": 0.05,
+        "reasoning": "Clean upbeat song.",
+    }
+    llm_verdict, dims, agreement, match = build_comparison_metrics(
+        answers, verdict, llm_raw, ThresholdConfig()
+    )
+    assert llm_verdict.status == "KID_SAFE"
+    assert match is True
+    assert agreement > 0.95
+    assert len(dims) == 7
+

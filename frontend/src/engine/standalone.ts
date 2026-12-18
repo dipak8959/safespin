@@ -18,6 +18,7 @@ import type {
   Verdict,
   VideoMetadata,
 } from '../api/client';
+import { runStandaloneLlmBenchmark } from './llmBenchmark';
 
 const ALLOWED_YOUTUBE_HOSTS = new Set([
   'youtube.com',
@@ -819,6 +820,7 @@ export async function standaloneAnalyzeSong(payload: {
   thumbnail_url?: string;
   youtube_search_url?: string;
   simulate: boolean;
+  compare_with_llm?: boolean;
   thresholds: ThresholdConfig;
   byokApiKey?: string;
 }): Promise<AnalyzeResponse> {
@@ -896,8 +898,27 @@ export async function standaloneAnalyzeSong(payload: {
     videoMeta?.video_id ?? audioMeta?.preview_url ?? payload.text_content?.trim() ?? '';
   const cacheKey = `${payload.mode}:${payload.simulate}:${cacheId}`;
   const cached = scoreCache.get(cacheKey);
+  const shouldCompare = payload.compare_with_llm !== false;
+
   if (cached) {
     const answers = parseRawAnswers((cached.rawResponse as any).answers || {});
+    const verdict = evaluateVerdictLocal(answers, payload.thresholds);
+    const llmComparison = shouldCompare
+      ? await runStandaloneLlmBenchmark({
+          mode: payload.mode,
+          textContent: payload.text_content,
+          songTitle: payload.song_title,
+          artist: payload.artist,
+          videoMeta,
+          audioMeta,
+          decisionAnswers: answers,
+          decisionVerdict: verdict,
+          thresholds: payload.thresholds,
+          simulate: payload.simulate,
+          byokApiKey: payload.byokApiKey,
+        })
+      : null;
+
     return {
       source: cached.source,
       cached: true,
@@ -907,8 +928,9 @@ export async function standaloneAnalyzeSong(payload: {
       output_tokens: 0,
       video_meta: videoMeta,
       audio_meta: audioMeta,
-      verdict: evaluateVerdictLocal(answers, payload.thresholds),
+      verdict,
       answers,
+      llm_comparison: llmComparison,
       thresholds_used: payload.thresholds,
       raw_request: { ...requestBody, api_version: 'v1beta' },
       raw_response: cached.rawResponse,
@@ -963,6 +985,23 @@ export async function standaloneAnalyzeSong(payload: {
 
   scoreCache.set(cacheKey, { source, rawResponse, inputTokens });
   const answers = parseRawAnswers((rawResponse as any).answers || {});
+  const verdict = evaluateVerdictLocal(answers, payload.thresholds);
+
+  const llmComparison = shouldCompare
+    ? await runStandaloneLlmBenchmark({
+        mode: payload.mode,
+        textContent: payload.text_content,
+        songTitle: payload.song_title,
+        artist: payload.artist,
+        videoMeta,
+        audioMeta,
+        decisionAnswers: answers,
+        decisionVerdict: verdict,
+        thresholds: payload.thresholds,
+        simulate: payload.simulate,
+        byokApiKey: payload.byokApiKey,
+      })
+    : null;
 
   return {
     source,
@@ -973,8 +1012,9 @@ export async function standaloneAnalyzeSong(payload: {
     output_tokens: 0,
     video_meta: videoMeta,
     audio_meta: audioMeta,
-    verdict: evaluateVerdictLocal(answers, payload.thresholds),
+    verdict,
     answers,
+    llm_comparison: llmComparison,
     thresholds_used: payload.thresholds,
     raw_request: { ...requestBody, api_version: 'v1beta' },
     raw_response: rawResponse,

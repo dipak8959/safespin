@@ -14,6 +14,7 @@ import { SearchBar } from './components/SearchBar';
 import { VerdictPanel } from './components/VerdictPanel';
 import { AudioPreviewCard, VideoPreview } from './components/VideoPreview';
 import { ThresholdControls } from './components/ThresholdControls';
+import { LlmBenchmarkCard } from './components/LlmBenchmarkCard';
 import { ApiInspector } from './components/ApiInspector';
 
 const SESSION_GEMINI_KEY = 'song_decision_guard_gemini_key';
@@ -42,6 +43,7 @@ function writeSession(key: string, val: string): void {
 export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [simulate, setSimulate] = useState(true);
+  const [compareWithLlm, setCompareWithLlm] = useState(true);
   const [byokKey, setByokKey] = useState(() => readSession(SESSION_GEMINI_KEY));
   const [ytKey, setYtKey] = useState(() => readSession(SESSION_YOUTUBE_KEY));
   const [showKeyPanel, setShowKeyPanel] = useState(false);
@@ -91,6 +93,7 @@ export default function App() {
         song_title: meta?.title,
         artist: meta?.artist,
         simulate,
+        compare_with_llm: compareWithLlm,
         thresholds,
         byokApiKey: byokKey,
       });
@@ -115,6 +118,7 @@ export default function App() {
         thumbnail_url: item.thumbnail_url || undefined,
         youtube_search_url: item.youtube_search_url,
         simulate,
+        compare_with_llm: compareWithLlm,
         thresholds,
         byokApiKey: byokKey,
       });
@@ -134,6 +138,7 @@ export default function App() {
         mode: 'text',
         text_content: text,
         simulate,
+        compare_with_llm: compareWithLlm,
         thresholds,
         byokApiKey: byokKey,
       });
@@ -309,6 +314,8 @@ export default function App() {
           loading={loading}
           hasYoutubeKey={hasYoutubeKey}
           youtubeApiKey={ytKey}
+          compareWithLlm={compareWithLlm}
+          onCompareWithLlmChange={setCompareWithLlm}
           onOpenKeyPanel={isStandalone ? () => setShowKeyPanel(true) : undefined}
           onAnalyzeYoutube={handleAnalyzeYoutube}
           onAnalyzeAudioPreview={handleAnalyzeAudioPreview}
@@ -359,6 +366,7 @@ export default function App() {
               </div>
             </div>
 
+            <LlmBenchmarkCard result={result} />
             <ApiInspector result={result} />
           </>
         ) : (

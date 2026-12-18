@@ -21,6 +21,7 @@ from backend.models import (
     VerdictDTO,
 )
 from backend.services.decision_engine import SONG_DECISION_QUESTIONS, run_song_decision
+from backend.services.llm_benchmark import run_llm_benchmark
 from backend.services.verdict import evaluate_verdict
 from backend.services.youtube import (
     InvalidYouTubeURLError,
@@ -147,7 +148,7 @@ async def analyze(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
             )
 
     try:
-        return await run_song_decision(payload, video_meta, audio_meta)
+        result = await run_song_decision(payload, video_meta, audio_meta)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001 - surface exact API diagnostics cleanly
@@ -159,6 +160,12 @@ async def analyze(payload: AnalyzeRequest, request: Request) -> AnalyzeResponse:
                 "the media fetcher, try another public video or switch to Text Fallback mode."
             ),
         ) from exc
+
+    if payload.compare_with_llm:
+        result.llm_comparison = await run_llm_benchmark(
+            payload, video_meta, audio_meta, result.answers, result.verdict
+        )
+    return result
 
 
 class ReEvaluateRequest(BaseModel):

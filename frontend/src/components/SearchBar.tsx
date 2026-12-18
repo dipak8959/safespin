@@ -17,6 +17,8 @@ interface SearchBarProps {
   loading: boolean;
   hasYoutubeKey: boolean;
   youtubeApiKey?: string;
+  compareWithLlm: boolean;
+  onCompareWithLlmChange: (val: boolean) => void;
   onOpenKeyPanel?: () => void;
   onAnalyzeYoutube: (url: string, meta?: { title?: string; artist?: string }) => void;
   onAnalyzeAudioPreview: (item: SongSuggestion) => void;
@@ -59,6 +61,8 @@ export function SearchBar({
   loading,
   hasYoutubeKey,
   youtubeApiKey,
+  compareWithLlm,
+  onCompareWithLlmChange,
   onOpenKeyPanel,
   onAnalyzeYoutube,
   onAnalyzeAudioPreview,
@@ -199,10 +203,21 @@ export function SearchBar({
           </button>
         </div>
 
-        <span className="compliance-note">
-          <ShieldCheck size={15} />
-          Hosted streams &amp; official embeds only — zero downloading
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
+          <label className="compare-toggle" title="Fetch transient lyrics via LRCLIB and compare Decision 2 vs Gemini 3.5 Flash-Lite">
+            <input
+              id="toggle-llm-compare"
+              type="checkbox"
+              checked={compareWithLlm}
+              onChange={(e) => onCompareWithLlmChange(e.target.checked)}
+            />
+            <span>Compare vs. LLM (Lyrics)</span>
+          </label>
+          <span className="compliance-note">
+            <ShieldCheck size={15} />
+            Zero downloading or lyrics storage
+          </span>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit}>

@@ -67,6 +67,35 @@ export interface Verdict {
   fail_closed_triggered: boolean;
 }
 
+export interface LlmDimensionComparison {
+  key: string;
+  label: string;
+  type: 'noul' | 'choice' | 'score';
+  decision_value: number | string;
+  decision_confidence: number;
+  llm_value: number | string;
+  delta_label: string;
+  aligned: boolean;
+}
+
+export interface LlmComparison {
+  status: 'completed' | 'unavailable' | 'error';
+  source: 'live_llm' | 'simulator' | 'none';
+  llm_model: string;
+  lyrics_source: 'lrclib_transient' | 'user_text' | 'not_found';
+  lyrics_word_count: number;
+  matched_track?: string | null;
+  latency_ms: number;
+  input_tokens?: number | null;
+  output_tokens?: number | null;
+  llm_verdict?: Verdict | null;
+  verdict_match?: boolean | null;
+  agreement_score?: number | null;
+  reasoning: string;
+  scope_note?: string | null;
+  dimensions: LlmDimensionComparison[];
+}
+
 export interface AnalyzeResponse {
   source: 'live_gemini_decision_2' | 'simulator';
   cached: boolean;
@@ -78,6 +107,7 @@ export interface AnalyzeResponse {
   audio_meta?: AudioPreviewMetadata | null;
   verdict: Verdict;
   answers: Record<string, QuestionAnswer>;
+  llm_comparison?: LlmComparison | null;
   thresholds_used: ThresholdConfig;
   raw_request: Record<string, unknown>;
   raw_response: Record<string, unknown>;
@@ -182,6 +212,7 @@ export async function analyzeSong(payload: {
   thumbnail_url?: string;
   youtube_search_url?: string;
   simulate: boolean;
+  compare_with_llm?: boolean;
   thresholds: ThresholdConfig;
   byokApiKey?: string;
 }): Promise<AnalyzeResponse> {

@@ -32,6 +32,7 @@ class AnalyzeRequest(BaseModel):
     thumbnail_url: Optional[str] = Field(default=None, max_length=1000)
     youtube_search_url: Optional[str] = Field(default=None, max_length=1000)
     simulate: bool = False
+    compare_with_llm: bool = True
     thresholds: ThresholdConfig = Field(default_factory=ThresholdConfig)
 
 
@@ -82,6 +83,39 @@ class VerdictDTO(BaseModel):
     fail_closed_triggered: bool
 
 
+class LlmDimensionComparisonDTO(BaseModel):
+    """Single-dimension comparison between Gemini Decision 2 and Generative LLM."""
+
+    key: str
+    label: str
+    type: Literal["noul", "choice", "score"]
+    decision_value: float | str
+    decision_confidence: float
+    llm_value: float | str
+    delta_label: str
+    aligned: bool
+
+
+class LlmComparisonDTO(BaseModel):
+    """Side-by-side accuracy & efficiency benchmark against a generative LLM."""
+
+    status: Literal["completed", "unavailable", "error"]
+    source: Literal["live_llm", "simulator", "none"]
+    llm_model: str
+    lyrics_source: Literal["lrclib_transient", "user_text", "not_found"]
+    lyrics_word_count: int = 0
+    matched_track: Optional[str] = None
+    latency_ms: float = 0.0
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    llm_verdict: Optional[VerdictDTO] = None
+    verdict_match: Optional[bool] = None
+    agreement_score: Optional[float] = None
+    reasoning: str = ""
+    scope_note: Optional[str] = None
+    dimensions: list[LlmDimensionComparisonDTO] = Field(default_factory=list)
+
+
 class AnalyzeResponse(BaseModel):
     """Full educational response including telemetry and raw Decisions API JSON."""
 
@@ -95,6 +129,7 @@ class AnalyzeResponse(BaseModel):
     audio_meta: Optional[AudioPreviewMetadataDTO] = None
     verdict: VerdictDTO
     answers: dict[str, QuestionAnswerDTO]
+    llm_comparison: Optional[LlmComparisonDTO] = None
     thresholds_used: ThresholdConfig
     raw_request: dict[str, Any]
     raw_response: dict[str, Any]
