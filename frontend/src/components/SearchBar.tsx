@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ExternalLink,
   FileText,
@@ -69,20 +69,44 @@ export function SearchBar({
   const [suggestions, setSuggestions] = useState<SongSuggestion[]>([]);
   const [searchProvider, setSearchProvider] = useState<string>('open_metadata');
   const [searching, setSearching] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const comboboxRef = useRef<HTMLDivElement>(null);
 
   const isDirectUrl = YOUTUBE_URL_PATTERN.test(queryOrUrl.trim());
   const topAnalyzable = suggestions.find((s) => Boolean(s.youtube_url || s.audio_preview_url));
+
+  // Close floating dropdown on outside click or Escape key
+  useEffect(() => {
+    const handlePointerDown = (e: MouseEvent) => {
+      if (comboboxRef.current && !comboboxRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   useEffect(() => {
     if (mode !== 'youtube') return;
     const trimmed = queryOrUrl.trim();
     if (!trimmed || isDirectUrl) {
       setSuggestions([]);
+      setDropdownOpen(false);
       return;
     }
 
     const timer = window.setTimeout(async () => {
       setSearching(true);
+      setDropdownOpen(true);
       try {
         const res = await searchSongs(trimmed, youtubeApiKey);
         setSuggestions(res.suggestions);
@@ -98,6 +122,7 @@ export function SearchBar({
   }, [queryOrUrl, isDirectUrl, mode, youtubeApiKey]);
 
   const handleSelectSuggestion = (item: SongSuggestion) => {
+    setDropdownOpen(false);
     if (item.youtube_url) {
       setQueryOrUrl(item.youtube_url);
       setSuggestions([]);
@@ -114,6 +139,7 @@ export function SearchBar({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setDropdownOpen(false);
     if (mode === 'youtube') {
       const trimmed = queryOrUrl.trim();
       if (!trimmed) return;
@@ -166,79 +192,90 @@ export function SearchBar({
       <form onSubmit={handleSubmit}>
         {mode === 'youtube' ? (
           <>
-            <div className="search-row">
-              <div className="input-wrap">
-                <Search size={17} className="input-icon" />
-                <input
-                  id="song-query-input"
-                  type="text"
-                  className="text-input"
-                  value={queryOrUrl}
-                  onChange={(e) => setQueryOrUrl(e.target.value)}
-                  placeholder="Type any song name (instant 30s audio analysis) or paste a full YouTube URL..."
-                  autoComplete="off"
-                />
-              </div>
-              <button
-                id="analyze-submit-btn"
-                type="submit"
-                className="btn-primary"
-                disabled={loading || (!isDirectUrl && !topAnalyzable)}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 size={16} className="spin" />
-                    Evaluating...
-                  </>
-                ) : (
-                  <>
-                    <Play size={15} />
-                    Analyze Song
-                  </>
-                )}
-              </button>
-            </div>
-
-            {searching && (
-              <div className="suggestions-panel">
-                <div className="suggestions-header">Searching music catalog...</div>
-              </div>
-            )}
-
-            {!searching && suggestions.length > 0 && (
-              <div className="suggestions-panel">
-                <div className="suggestions-header">
-                  <span>
-                    {searchProvider === 'youtube_api'
-                      ? 'Official YouTube Matches (Full Track)'
-                      : 'Click any song to analyze its official 30s audio preview'}
-                  </span>
-                  <span>
-                    {hasYoutubeKey ? (
-                      'Full YouTube search active'
-                    ) : onOpenKeyPanel ? (
-                      <button
-                        type="button"
-                        onClick={onOpenKeyPanel}
-                        style={{
-                          border: 'none',
-                          background: 'transparent',
-                          color: 'var(--accent)',
-                          fontWeight: 600,
-                          fontSize: 'inherit',
-                          textTransform: 'none',
-                          cursor: 'pointer',
-                          textDecoration: 'underline',
-                          padding: 0,
-                        }}
-                      >
-                        Optional: add YouTube Key for full-video search
-                      </button>
-                    ) : (
-                      'Or paste a YouTube URL for full-song analysis'
-                    )}
-                  </span>
+            <div className="search-combobox" ref={comboboxRef}>
+              <div className="search-row">
+                <div className="input-wrap">
+                  <Search size={17} className="input-icon" />
+                  <input
+                    id="song-query-input"
+                    type="text"
+                    className="text-input"
+                    value={queryOrUrl}
+                    onFocus={() => {
+                      if (suggestions.length > 0 && !isDirectUrl) {
+                        setDropdownOpen(true);
+                      }
+                    }}
+                    onChange={(e) => setQueryOrUrl(e.target.value)}
+                    placeholder="Type any song name (instant 30s audio analysis) or paste a full YouTube URL..."
+                    autoComplete="off"
+                    aria-expanded={dropdownOpen && (searching || suggestions.length > 0)}
+                    aria-haspopup="listbox"
+                  />
                 </div>
+                <button
+                  id="analyze-submit-btn"
+                  type="submit"
+                  className="btn-primary"
+                  disabled={loading || (!isDirectUrl && !topAnalyzable)}
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 size={16} className="spin" />
+                      Evaluating...
+                    </>
+                  ) : (
+                    <>
+                      <Play size={15} />
+                      Analyze Song
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {dropdownOpen && searching && (
+                <div className="suggestions-panel" role="status">
+                  <div className="suggestions-header">Searching music catalog...</div>
+                </div>
+              )}
+
+              {dropdownOpen && !searching && suggestions.length > 0 && (
+                <div className="suggestions-panel" role="listbox" aria-label="Song suggestions">
+                  <div className="suggestions-header">
+                    <span>
+                      {searchProvider === 'youtube_api'
+                        ? 'Official YouTube Matches (Full Track)'
+                        : 'Click any song to analyze its official 30s audio preview'}
+                    </span>
+                    <span>
+                      {hasYoutubeKey ? (
+                        'Full YouTube search active'
+                      ) : onOpenKeyPanel ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDropdownOpen(false);
+                            onOpenKeyPanel();
+                          }}
+                          style={{
+                            border: 'none',
+                            background: 'transparent',
+                            color: 'var(--accent)',
+                            fontWeight: 600,
+                            fontSize: 'inherit',
+                            textTransform: 'none',
+                            cursor: 'pointer',
+                            textDecoration: 'underline',
+                            padding: 0,
+                          }}
+                        >
+                          Optional: add YouTube Key for full-video search
+                        </button>
+                      ) : (
+                        'Or paste a YouTube URL for full-song analysis'
+                      )}
+                    </span>
+                  </div>
                 <ul className="suggestion-list">
                   {suggestions.map((item, idx) => (
                     <li className="suggestion-item" key={`${item.title}-${item.artist}-${idx}`}>
@@ -313,8 +350,9 @@ export function SearchBar({
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
+                </div>
+              )}
+            </div>
 
             <div className="samples-row">
               <span className="samples-label">Try a full YouTube sample:</span>
