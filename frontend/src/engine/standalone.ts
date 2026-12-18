@@ -283,17 +283,110 @@ async function fetchYoutubeOEmbed(
   };
 }
 
-export async function standaloneSearchSongs(query: string): Promise<SearchResponse> {
+const ISO_DURATION_RE = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/;
+
+function parseIsoDuration(duration?: string): number | null {
+  if (!duration) return null;
+  const m = ISO_DURATION_RE.exec(duration);
+  if (!m) return null;
+  const h = Number(m[1] || 0);
+  const mins = Number(m[2] || 0);
+  const s = Number(m[3] || 0);
+  return h * 3600 + mins * 60 + s;
+}
+
+function decodeHtmlEntities(str: string): string {
+  const txt = document.createElement('textarea');
+  txt.innerHTML = str;
+  return txt.value;
+}
+
+export async function standaloneSearchSongs(
+  query: string,
+  youtubeApiKey?: string
+): Promise<SearchResponse> {
   const cleaned = query.trim();
+  const ytKey = (youtubeApiKey || '').trim();
+
   if (!cleaned) {
     return {
       query: '',
-      provider: 'open_metadata',
-      has_youtube_api_key: false,
+      provider: ytKey ? 'youtube_api' : 'open_metadata',
+      has_youtube_api_key: Boolean(ytKey),
       suggestions: CURATED_DEMO_SONGS,
     };
   }
 
+  // Path 1: Official YouTube Data API v3 (direct browser CORS call with user's session key)
+  if (ytKey) {
+    try {
+      const searchUrl = new URL('https://www.googleapis.com/youtube/v3/search');
+      searchUrl.searchParams.set('part', 'snippet');
+      searchUrl.searchParams.set('type', 'video');
+      searchUrl.searchParams.set('videoCategoryId', '10');
+      searchUrl.searchParams.set('maxResults', '8');
+      searchUrl.searchParams.set('q', cleaned);
+      searchUrl.searchParams.set('key', ytKey);
+
+      const searchResp = await fetch(searchUrl.toString());
+      if (searchResp.ok) {
+        const searchJson = await searchResp.json();
+        const items = Array.isArray(searchJson.items) ? searchJson.items : [];
+        const videoIds = items
+          .map((it: any) => it?.id?.videoId)
+          .filter((id: unknown): id is string => typeof id === 'string' && VIDEO_ID_RE.test(id));
+
+        const durations: Record<string, number | null> = {};
+        if (videoIds.length > 0) {
+          const vidUrl = new URL('https://www.googleapis.com/youtube/v3/videos');
+          vidUrl.searchParams.set('part', 'contentDetails');
+          vidUrl.searchParams.set('id', videoIds.join(','));
+          vidUrl.searchParams.set('key', ytKey);
+          const vidResp = await fetch(vidUrl.toString());
+          if (vidResp.ok) {
+            const vidJson = await vidResp.json();
+            for (const v of vidJson.items || []) {
+              durations[v.id] = parseIsoDuration(v?.contentDetails?.duration);
+            }
+          }
+        }
+
+        const ytSuggestions: SongSuggestion[] = items
+          .filter((it: any) => typeof it?.id?.videoId === 'string' && VIDEO_ID_RE.test(it.id.videoId))
+          .map((it: any) => {
+            const vid = it.id.videoId as string;
+            const snip = it.snippet || {};
+            const title = decodeHtmlEntities(String(snip.title || 'Untitled'));
+            const channel = decodeHtmlEntities(String(snip.channelTitle || 'YouTube'));
+            const thumb = snip?.thumbnails?.medium?.url || snip?.thumbnails?.default?.url || null;
+            return {
+              title,
+              artist: channel,
+              source: 'youtube_api' as const,
+              video_id: vid,
+              youtube_url: `https://www.youtube.com/watch?v=${vid}`,
+              youtube_search_url: `https://www.youtube.com/results?search_query=${encodeURIComponent(title)}`,
+              thumbnail_url: thumb,
+              duration_seconds: durations[vid] ?? null,
+              channel_title: channel,
+            };
+          });
+
+        if (ytSuggestions.length > 0) {
+          return {
+            query: cleaned,
+            provider: 'youtube_api',
+            has_youtube_api_key: true,
+            suggestions: ytSuggestions,
+          };
+        }
+      }
+    } catch {
+      // Fall back cleanly to open metadata search below
+    }
+  }
+
+  // Path 2: Curated matches + open iTunes Search metadata API
   const qLower = cleaned.toLowerCase();
   const matchedCurated = CURATED_DEMO_SONGS.filter(
     (s) => s.title.toLowerCase().includes(qLower) || s.artist.toLowerCase().includes(qLower)
@@ -306,7 +399,9 @@ export async function standaloneSearchSongs(query: string): Promise<SearchRespon
     );
     if (resp.ok) {
       const json = await resp.json();
-      const seen = new Set(matchedCurated.map((s) => `${s.title.toLowerCase()}::${s.artist.toLowerCase()}`));
+      const seen = new Set(
+        matchedCurated.map((s) => `${s.title.toLowerCase()}::${s.artist.toLowerCase()}`)
+      );
       for (const item of json.results || []) {
         const track = String(item.trackName || '').trim();
         const artist = String(item.artistName || '').trim();
@@ -334,7 +429,7 @@ export async function standaloneSearchSongs(query: string): Promise<SearchRespon
   return {
     query: cleaned,
     provider: 'open_metadata',
-    has_youtube_api_key: false,
+    has_youtube_api_key: Boolean(ytKey),
     suggestions: [...matchedCurated, ...itunesItems].slice(0, 8),
   };
 }

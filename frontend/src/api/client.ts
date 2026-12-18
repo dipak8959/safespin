@@ -151,9 +151,12 @@ export async function fetchHealth(): Promise<HealthResponse> {
   };
 }
 
-export async function searchSongs(query: string): Promise<SearchResponse> {
+export async function searchSongs(
+  query: string,
+  youtubeApiKey?: string
+): Promise<SearchResponse> {
   if (useStandaloneMode) {
-    return standaloneSearchSongs(query);
+    return standaloneSearchSongs(query, youtubeApiKey);
   }
   const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=8`);
   return parseApiResponse<SearchResponse>(res);

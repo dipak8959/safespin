@@ -15,18 +15,36 @@ import { VideoPreview } from './components/VideoPreview';
 import { ThresholdControls } from './components/ThresholdControls';
 import { ApiInspector } from './components/ApiInspector';
 
-const SESSION_KEY_STORAGE = 'song_decision_guard_gemini_key';
+const SESSION_GEMINI_KEY = 'song_decision_guard_gemini_key';
+const SESSION_YOUTUBE_KEY = 'song_decision_guard_youtube_key';
+
+function readSession(key: string): string {
+  try {
+    return window.sessionStorage.getItem(key) || '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSession(key: string, val: string): void {
+  try {
+    if (val.trim()) {
+      window.sessionStorage.setItem(key, val.trim());
+    } else {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // sessionStorage unavailable
+  }
+}
 
 export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [simulate, setSimulate] = useState(true);
-  const [byokKey, setByokKey] = useState(() => {
-    try {
-      return window.sessionStorage.getItem(SESSION_KEY_STORAGE) || '';
-    } catch {
-      return '';
-    }
-  });
+  const [byokKey, setByokKey] = useState(() => readSession(SESSION_GEMINI_KEY));
+  const [ytKey, setYtKey] = useState(() => readSession(SESSION_YOUTUBE_KEY));
+  const [showKeyPanel, setShowKeyPanel] = useState(false);
+
   const [mode, setMode] = useState<'youtube' | 'text'>('youtube');
   const [thresholds, setThresholds] = useState<ThresholdConfig>(DEFAULT_THRESHOLDS);
 
@@ -47,19 +65,17 @@ export default function App() {
 
   const handleByokChange = (val: string) => {
     setByokKey(val);
-    try {
-      if (val.trim()) {
-        window.sessionStorage.setItem(SESSION_KEY_STORAGE, val.trim());
-      } else {
-        window.sessionStorage.removeItem(SESSION_KEY_STORAGE);
-      }
-    } catch {
-      // sessionStorage unavailable
-    }
+    writeSession(SESSION_GEMINI_KEY, val);
+  };
+
+  const handleYtKeyChange = (val: string) => {
+    setYtKey(val);
+    writeSession(SESSION_YOUTUBE_KEY, val);
   };
 
   const isStandalone = health?.runtime === 'standalone';
   const hasLiveKey = isStandalone ? Boolean(byokKey.trim()) : Boolean(health?.gemini_configured);
+  const hasYoutubeKey = isStandalone ? Boolean(ytKey.trim()) : Boolean(health?.youtube_configured);
 
   const handleAnalyzeYoutube = async (
     url: string,
@@ -117,6 +133,8 @@ export default function App() {
     }
   };
 
+  const shouldShowKeys = isStandalone && (!simulate || showKeyPanel);
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -152,6 +170,18 @@ export default function App() {
             </span>
           </div>
 
+          {isStandalone && (
+            <button
+              id="toggle-keys-btn"
+              type="button"
+              className="btn-secondary"
+              onClick={() => setShowKeyPanel((v) => !v)}
+            >
+              <KeyRound size={14} />
+              API Keys {hasYoutubeKey || hasLiveKey ? '✓' : ''}
+            </button>
+          )}
+
           <div className="mode-toggle" role="group" aria-label="Execution mode">
             <button
               id="mode-live-btn"
@@ -174,37 +204,76 @@ export default function App() {
       </header>
 
       <main>
-        {isStandalone && !simulate && (
-          <section className="byok-bar" aria-label="Browser-only Gemini API key">
-            <div className="byok-left">
-              <KeyRound size={16} />
-              <div>
-                <strong>Bring Your Own Free Gemini API Key</strong>
-                <span>
-                  Stays only in this browser tab (<code>sessionStorage</code>) and talks directly to
-                  Google&apos;s Decisions API — never stored on GitHub.
-                </span>
+        {shouldShowKeys && (
+          <section className="byok-bar" aria-label="Browser-only API keys">
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div className="byok-row">
+                <div className="byok-left">
+                  <KeyRound size={16} />
+                  <div>
+                    <strong>Gemini API Key (Free Tier — for Live Mode)</strong>
+                    <span>
+                      Stays only in browser <code>sessionStorage</code>; calls Google directly.
+                    </span>
+                  </div>
+                </div>
+                <div className="byok-right">
+                  <input
+                    id="byok-api-key-input"
+                    type="password"
+                    className="byok-input"
+                    value={byokKey}
+                    onChange={(e) => handleByokChange(e.target.value)}
+                    placeholder="Paste free Google AI Studio key..."
+                    autoComplete="off"
+                  />
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary"
+                  >
+                    Get Gemini Key
+                    <ExternalLink size={13} />
+                  </a>
+                </div>
               </div>
-            </div>
-            <div className="byok-right">
-              <input
-                id="byok-api-key-input"
-                type="password"
-                className="byok-input"
-                value={byokKey}
-                onChange={(e) => handleByokChange(e.target.value)}
-                placeholder="Paste free Google AI Studio key..."
-                autoComplete="off"
-              />
-              <a
-                href="https://aistudio.google.com/apikey"
-                target="_blank"
-                rel="noreferrer"
-                className="btn-secondary"
+
+              <div
+                className="byok-row"
+                style={{ paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}
               >
-                Get Free Key
-                <ExternalLink size={13} />
-              </a>
+                <div className="byok-left">
+                  <KeyRound size={16} />
+                  <div>
+                    <strong>YouTube Data API v3 Key (Optional — 1-Click Song Search)</strong>
+                    <span>
+                      Enables direct YouTube search results right in the search dropdown (10,000
+                      free units/day).
+                    </span>
+                  </div>
+                </div>
+                <div className="byok-right">
+                  <input
+                    id="byok-youtube-key-input"
+                    type="password"
+                    className="byok-input"
+                    value={ytKey}
+                    onChange={(e) => handleYtKeyChange(e.target.value)}
+                    placeholder="Paste YouTube Data API v3 key..."
+                    autoComplete="off"
+                  />
+                  <a
+                    href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary"
+                  >
+                    Enable YouTube API
+                    <ExternalLink size={13} />
+                  </a>
+                </div>
+              </div>
             </div>
           </section>
         )}
@@ -213,7 +282,9 @@ export default function App() {
           mode={mode}
           onModeChange={setMode}
           loading={loading}
-          hasYoutubeKey={Boolean(health?.youtube_configured)}
+          hasYoutubeKey={hasYoutubeKey}
+          youtubeApiKey={ytKey}
+          onOpenKeyPanel={isStandalone ? () => setShowKeyPanel(true) : undefined}
           onAnalyzeYoutube={handleAnalyzeYoutube}
           onAnalyzeText={handleAnalyzeText}
         />

@@ -15,6 +15,8 @@ interface SearchBarProps {
   onModeChange: (mode: 'youtube' | 'text') => void;
   loading: boolean;
   hasYoutubeKey: boolean;
+  youtubeApiKey?: string;
+  onOpenKeyPanel?: () => void;
   onAnalyzeYoutube: (url: string, meta?: { title?: string; artist?: string }) => void;
   onAnalyzeText: (text: string) => void;
 }
@@ -54,6 +56,8 @@ export function SearchBar({
   onModeChange,
   loading,
   hasYoutubeKey,
+  youtubeApiKey,
+  onOpenKeyPanel,
   onAnalyzeYoutube,
   onAnalyzeText,
 }: SearchBarProps) {
@@ -76,7 +80,7 @@ export function SearchBar({
     const timer = window.setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await searchSongs(trimmed);
+        const res = await searchSongs(trimmed, youtubeApiKey);
         setSuggestions(res.suggestions);
         setSearchProvider(res.provider);
       } catch {
@@ -87,7 +91,7 @@ export function SearchBar({
     }, 280);
 
     return () => window.clearTimeout(timer);
-  }, [queryOrUrl, isDirectUrl, mode]);
+  }, [queryOrUrl, isDirectUrl, mode, youtubeApiKey]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -202,9 +206,29 @@ export function SearchBar({
                       : 'Open Music Metadata Matches'}
                   </span>
                   <span>
-                    {hasYoutubeKey
-                      ? 'Click Analyze on any track'
-                      : 'Add YOUTUBE_API_KEY for direct YouTube search, or open & paste URL'}
+                    {hasYoutubeKey ? (
+                      'Click Analyze on any track'
+                    ) : onOpenKeyPanel ? (
+                      <button
+                        type="button"
+                        onClick={onOpenKeyPanel}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: 'var(--accent)',
+                          fontWeight: 600,
+                          fontSize: 'inherit',
+                          textTransform: 'none',
+                          cursor: 'pointer',
+                          textDecoration: 'underline',
+                          padding: 0,
+                        }}
+                      >
+                        Add YouTube API Key for 1-click search
+                      </button>
+                    ) : (
+                      'Add YOUTUBE_API_KEY in .env for direct YouTube search, or open & paste URL'
+                    )}
                   </span>
                 </div>
                 <ul className="suggestion-list">
