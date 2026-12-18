@@ -99,9 +99,9 @@ export function AudioPreviewCard({ meta }: AudioPreviewCardProps) {
       />
 
       <p style={{ margin: '0 0 12px', fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
-        Evaluated the official 30-second hosted preview clip directly via{' '}
-        <code>gemini-decision-2</code>. For full-song coverage, paste the track&apos;s YouTube URL
-        above.
+        <strong>30-second preview analyzed</strong> via <code>gemini-decision-2</code>. Want{' '}
+        <strong>full-song coverage</strong>? Open on YouTube below, copy the video link, and paste
+        it into the search box above — it starts automatically.
       </p>
 
       <div

@@ -465,6 +465,106 @@ textarea {
   color: var(--ink-secondary);
 }
 
+.text-input-solo {
+  padding-right: 44px;
+}
+
+.input-clear-btn {
+  position: absolute;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.input-clear-btn:hover {
+  background: var(--border-strong);
+  color: var(--ink-primary);
+}
+
+.input-status-badge {
+  position: absolute;
+  right: 12px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  color: var(--accent);
+  background: var(--accent-soft);
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.search-guide-row {
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.search-guide-text {
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.search-guide-text strong {
+  color: var(--ink-primary);
+}
+
+.inline-link-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--accent);
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.suggestion-item.is-clickable {
+  cursor: pointer;
+}
+
+.suggestion-item.is-clickable:hover {
+  background: var(--accent-soft);
+}
+
+.suggestion-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.suggestion-pill.preview {
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.suggestion-pill.full {
+  background: var(--safe-bg);
+  color: var(--safe-fg);
+}
+
+.btn-compact {
+  padding: 5px 9px;
+  font-size: 0.74rem;
+}
+
 .suggestion-actions {
   display: flex;
   align-items: center;
@@ -1431,7 +1531,8 @@ textarea {
     gap: 8px;
   }
 
-  .suggestion-actions .btn-secondary {
+  .suggestion-actions .btn-secondary,
+  .suggestion-actions .suggestion-pill {
     justify-content: center;
     min-height: 36px;
   }

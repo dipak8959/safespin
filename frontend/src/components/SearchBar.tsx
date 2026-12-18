@@ -8,6 +8,7 @@ import {
   Play,
   Search,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { searchSongs, type SongSuggestion } from '../api/client';
 
@@ -26,6 +27,8 @@ interface SearchBarProps {
 }
 
 const YOUTUBE_URL_PATTERN = /(youtube\.com|youtu\.be|music\.youtube\.com)/i;
+const YOUTUBE_VIDEO_ID_PATTERN =
+  /(?:youtube\.com\/(?:watch\?.*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i;
 
 const QUICK_SAMPLES = [
   {
@@ -76,6 +79,7 @@ export function SearchBar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const comboboxRef = useRef<HTMLDivElement>(null);
   const suppressNextSearchRef = useRef(false);
+  const lastAutoAnalyzedUrlRef = useRef<string>('');
 
   const isDirectUrl = YOUTUBE_URL_PATTERN.test(queryOrUrl.trim());
   const topAnalyzable = suggestions.find((s) => Boolean(s.youtube_url || s.audio_preview_url));
@@ -110,10 +114,27 @@ export function SearchBar({
     }
 
     const trimmed = queryOrUrl.trim();
-    if (!trimmed || isDirectUrl) {
+    if (!trimmed) {
       setSuggestions([]);
       setSearching(false);
       setDropdownOpen(false);
+      lastAutoAnalyzedUrlRef.current = '';
+      return;
+    }
+
+    // Auto-analyze immediately when a valid full YouTube / YouTube Music URL is pasted
+    if (isDirectUrl) {
+      setSuggestions([]);
+      setSearching(false);
+      setDropdownOpen(false);
+      if (
+        YOUTUBE_VIDEO_ID_PATTERN.test(trimmed) &&
+        trimmed !== lastAutoAnalyzedUrlRef.current &&
+        !loading
+      ) {
+        lastAutoAnalyzedUrlRef.current = trimmed;
+        onAnalyzeYoutube(trimmed);
+      }
       return;
     }
 
@@ -146,6 +167,7 @@ export function SearchBar({
     setSearching(false);
     setSuggestions([]);
     if (item.youtube_url) {
+      lastAutoAnalyzedUrlRef.current = item.youtube_url;
       setQueryOrUrl(item.youtube_url);
       onAnalyzeYoutube(item.youtube_url, {
         title: item.title,
@@ -164,6 +186,7 @@ export function SearchBar({
       const trimmed = queryOrUrl.trim();
       if (!trimmed) return;
       if (isDirectUrl) {
+        lastAutoAnalyzedUrlRef.current = trimmed;
         onAnalyzeYoutube(trimmed);
         return;
       }
@@ -204,7 +227,10 @@ export function SearchBar({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap' }}>
-          <label className="compare-toggle" title="Fetch transient lyrics via LRCLIB and compare Decision 2 vs Gemini 3.5 Flash-Lite">
+          <label
+            className="compare-toggle"
+            title="Fetch transient lyrics via LRCLIB and compare Decision 2 vs Gemini 3.5 Flash-Lite"
+          >
             <input
               id="toggle-llm-compare"
               type="checkbox"
@@ -224,44 +250,45 @@ export function SearchBar({
         {mode === 'youtube' ? (
           <>
             <div className="search-combobox" ref={comboboxRef}>
-              <div className="search-row">
-                <div className="input-wrap">
+              <div className="input-wrap">
+                {loading ? (
+                  <Loader2 size={17} className="input-icon spin" style={{ color: 'var(--accent)' }} />
+                ) : (
                   <Search size={17} className="input-icon" />
-                  <input
-                    id="song-query-input"
-                    type="text"
-                    className="text-input"
-                    value={queryOrUrl}
-                    onFocus={() => {
-                      if (suggestions.length > 0 && !isDirectUrl) {
-                        setDropdownOpen(true);
-                      }
+                )}
+                <input
+                  id="song-query-input"
+                  type="text"
+                  className="text-input text-input-solo"
+                  value={queryOrUrl}
+                  onFocus={() => {
+                    if (suggestions.length > 0 && !isDirectUrl) {
+                      setDropdownOpen(true);
+                    }
+                  }}
+                  onChange={(e) => setQueryOrUrl(e.target.value)}
+                  placeholder="Search any song title (30s preview) or paste a YouTube URL (full song)..."
+                  autoComplete="off"
+                  aria-expanded={dropdownOpen && (searching || suggestions.length > 0)}
+                  aria-haspopup="listbox"
+                />
+                {loading ? (
+                  <span className="input-status-badge">Evaluating...</span>
+                ) : queryOrUrl ? (
+                  <button
+                    type="button"
+                    className="input-clear-btn"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setQueryOrUrl('');
+                      setSuggestions([]);
+                      setDropdownOpen(false);
+                      lastAutoAnalyzedUrlRef.current = '';
                     }}
-                    onChange={(e) => setQueryOrUrl(e.target.value)}
-                    placeholder="Type any song name (instant 30s audio analysis) or paste a full YouTube URL..."
-                    autoComplete="off"
-                    aria-expanded={dropdownOpen && (searching || suggestions.length > 0)}
-                    aria-haspopup="listbox"
-                  />
-                </div>
-                <button
-                  id="analyze-submit-btn"
-                  type="submit"
-                  className="btn-primary"
-                  disabled={loading || (!isDirectUrl && !topAnalyzable)}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 size={16} className="spin" />
-                      Evaluating...
-                    </>
-                  ) : (
-                    <>
-                      <Play size={15} />
-                      Analyze Song
-                    </>
-                  )}
-                </button>
+                  >
+                    <X size={15} />
+                  </button>
+                ) : null}
               </div>
 
               {dropdownOpen && searching && (
@@ -275,8 +302,8 @@ export function SearchBar({
                   <div className="suggestions-header">
                     <span>
                       {searchProvider === 'youtube_api'
-                        ? 'Official YouTube Matches (Full Track)'
-                        : 'Click any song to analyze its official 30s audio preview'}
+                        ? 'Select a song to analyze full YouTube track'
+                        : 'Select a song to analyze its 30s audio preview'}
                     </span>
                     <span>
                       {hasYoutubeKey ? (
@@ -300,89 +327,112 @@ export function SearchBar({
                             padding: 0,
                           }}
                         >
-                          Optional: add YouTube Key for full-video search
+                          Want full songs from search? Add YouTube Key
                         </button>
                       ) : (
-                        'Or paste a YouTube URL for full-song analysis'
+                        'Paste a YouTube URL for full-song analysis'
                       )}
                     </span>
                   </div>
-                <ul className="suggestion-list">
-                  {suggestions.map((item, idx) => (
-                    <li className="suggestion-item" key={`${item.title}-${item.artist}-${idx}`}>
-                      <div className="suggestion-left">
-                        {item.thumbnail_url ? (
-                          <img
-                            src={item.thumbnail_url}
-                            alt=""
-                            className="suggestion-thumb"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="suggestion-thumb" />
-                        )}
-                        <div className="suggestion-meta">
-                          <div className="suggestion-title">{item.title}</div>
-                          <div className="suggestion-artist">
-                            {item.artist}
-                            {item.duration_seconds
-                              ? ` · ${formatDuration(item.duration_seconds)}`
-                              : ''}
+                  <ul className="suggestion-list">
+                    {suggestions.map((item, idx) => {
+                      const clickable = Boolean(item.youtube_url || item.audio_preview_url);
+                      return (
+                        <li
+                          className={`suggestion-item ${clickable ? 'is-clickable' : ''}`}
+                          key={`${item.title}-${item.artist}-${idx}`}
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => {
+                            if (clickable && !loading) handleSelectSuggestion(item);
+                          }}
+                        >
+                          <div className="suggestion-left">
+                            {item.thumbnail_url ? (
+                              <img
+                                src={item.thumbnail_url}
+                                alt=""
+                                className="suggestion-thumb"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div className="suggestion-thumb" />
+                            )}
+                            <div className="suggestion-meta">
+                              <div className="suggestion-title">{item.title}</div>
+                              <div className="suggestion-artist">
+                                {item.artist}
+                                {item.duration_seconds
+                                  ? ` · ${formatDuration(item.duration_seconds)}`
+                                  : ''}
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      </div>
 
-                      <div className="suggestion-actions">
-                        {item.youtube_url ? (
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            disabled={loading}
-                            onClick={() => handleSelectSuggestion(item)}
-                          >
-                            <Play size={13} />
-                            Analyze Full
-                          </button>
-                        ) : item.audio_preview_url ? (
-                          <>
-                            <button
-                              type="button"
-                              className="btn-secondary"
-                              disabled={loading}
-                              onClick={() => handleSelectSuggestion(item)}
-                              title="Evaluate official 30s Apple audio preview directly with Gemini Decision 2"
-                            >
-                              <Headphones size={13} />
-                              Analyze 30s
-                            </button>
-                            <a
-                              href={item.youtube_search_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="btn-secondary"
-                              title="Find full song on YouTube"
-                            >
-                              YouTube
-                              <ExternalLink size={12} />
-                            </a>
-                          </>
-                        ) : (
-                          <a
-                            href={item.youtube_search_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="btn-secondary"
-                          >
-                            Find on YouTube
-                            <ExternalLink size={13} />
-                          </a>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                          <div className="suggestion-actions">
+                            {item.youtube_url ? (
+                              <span className="suggestion-pill full">
+                                <Play size={12} />
+                                Full Song
+                              </span>
+                            ) : item.audio_preview_url ? (
+                              <>
+                                <span className="suggestion-pill preview">
+                                  <Headphones size={12} />
+                                  30s Preview
+                                </span>
+                                <a
+                                  href={item.youtube_search_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn-secondary btn-compact"
+                                  title="Open on YouTube to copy full-song URL"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  YouTube
+                                  <ExternalLink size={12} />
+                                </a>
+                              </>
+                            ) : (
+                              <a
+                                href={item.youtube_search_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="btn-secondary btn-compact"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                Find on YouTube
+                                <ExternalLink size={12} />
+                              </a>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               )}
+            </div>
+
+            <div className="search-guide-row">
+              <span className="search-guide-text">
+                <strong>30s Preview:</strong> select from search · <strong>Full Song:</strong> paste
+                any YouTube / YouTube Music URL
+                {!hasYoutubeKey && onOpenKeyPanel && (
+                  <>
+                    {' '}
+                    or{' '}
+                    <button
+                      type="button"
+                      className="inline-link-btn"
+                      onClick={onOpenKeyPanel}
+                    >
+                      add a free YouTube API key
+                    </button>
+                  </>
+                )}
+                .
+              </span>
             </div>
 
             <div className="samples-row">
@@ -394,8 +444,11 @@ export function SearchBar({
                   className="sample-chip"
                   disabled={loading}
                   onClick={() => {
+                    suppressNextSearchRef.current = true;
+                    lastAutoAnalyzedUrlRef.current = sample.url;
                     setQueryOrUrl(sample.url);
                     setSuggestions([]);
+                    setDropdownOpen(false);
                     onAnalyzeYoutube(sample.url, {
                       title: sample.label,
                       artist: sample.artist,
