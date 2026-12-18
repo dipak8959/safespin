@@ -267,7 +267,7 @@ export function SearchBar({
                     }
                   }}
                   onChange={(e) => setQueryOrUrl(e.target.value)}
-                  placeholder="Search any song title (30s preview) or paste a YouTube URL (full song)..."
+                  placeholder="Search a song or paste a YouTube URL..."
                   autoComplete="off"
                   aria-expanded={dropdownOpen && (searching || suggestions.length > 0)}
                   aria-haspopup="listbox"
@@ -416,27 +416,12 @@ export function SearchBar({
 
             <div className="search-guide-row">
               <span className="search-guide-text">
-                <strong>30s Preview:</strong> select from search · <strong>Full Song:</strong> paste
-                any YouTube / YouTube Music URL
-                {!hasYoutubeKey && onOpenKeyPanel && (
-                  <>
-                    {' '}
-                    or{' '}
-                    <button
-                      type="button"
-                      className="inline-link-btn"
-                      onClick={onOpenKeyPanel}
-                    >
-                      add a free YouTube API key
-                    </button>
-                  </>
-                )}
-                .
+                Search = <strong>30s preview</strong> · YouTube URL = <strong>full song</strong>
               </span>
             </div>
 
             <div className="samples-row">
-              <span className="samples-label">Try a full YouTube sample:</span>
+              <span className="samples-label">Suggestions:</span>
               {QUICK_SAMPLES.map((sample) => (
                 <button
                   key={sample.url}

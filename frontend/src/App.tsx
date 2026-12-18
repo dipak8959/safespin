@@ -209,35 +209,17 @@ export default function App() {
         </div>
 
         <div className="header-controls">
-          <button
-            type="button"
-            className={`status-chip ${simulate ? 'is-sim' : 'is-live'}`}
-            onClick={simulate ? handleSwitchToLive : isStandalone ? () => setShowKeyModal(true) : undefined}
-            title={
-              simulate
-                ? 'Simulator active (mock Decision 2 payloads) — click to switch to Live API'
-                : 'Live gemini-decision-2 active'
-            }
-          >
-            <span className={`status-dot ${!simulate && hasLiveKey ? 'live' : ''}`} />
-            <span>
-              {!health
-                ? 'Connecting...'
-                : simulate
-                  ? 'Mock Demo · Go Live'
-                  : `${health.model} · ${isStandalone ? (hasLiveKey ? 'Live' : 'Add Key') : 'Live'}`}
-            </span>
-          </button>
-
           {isStandalone && (
             <button
               id="toggle-keys-btn"
               type="button"
               className="btn-secondary"
               onClick={() => setShowKeyModal(true)}
+              title={hasLiveKey ? 'Browser API key saved in session' : 'Add your free Gemini API key'}
             >
+              <span className={`status-dot ${hasLiveKey ? 'live' : ''}`} />
               <KeyRound size={14} />
-              API Keys {hasLiveKey || hasYoutubeKey ? '✓' : ''}
+              API Keys
             </button>
           )}
 
