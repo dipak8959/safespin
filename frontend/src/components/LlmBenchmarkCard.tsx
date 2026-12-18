@@ -128,20 +128,20 @@ export function LlmBenchmarkCard({ result }: LlmBenchmarkCardProps) {
               <tbody>
                 {cmp.dimensions.map((row) => (
                   <tr key={row.key}>
-                    <td>
+                    <td className="dim-cell">
                       <div style={{ fontWeight: 600 }}>{row.label}</div>
                       <span className="dim-type">{row.type}</span>
                     </td>
-                    <td className="mono-cell">
+                    <td className="mono-cell" data-label="Decision 2">
                       <strong>{fmtVal(row.type, row.decision_value)}</strong>
                       <span className="conf-sub">
                         {(row.decision_confidence * 100).toFixed(0)}% conf
                       </span>
                     </td>
-                    <td className="mono-cell">
+                    <td className="mono-cell" data-label="LLM (Lyrics)">
                       <strong>{fmtVal(row.type, row.llm_value)}</strong>
                     </td>
-                    <td>
+                    <td className="align-cell" data-label="Alignment">
                       <span className={`align-badge ${row.aligned ? 'ok' : 'diff'}`}>
                         {row.delta_label}
                       </span>

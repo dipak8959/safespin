@@ -1484,10 +1484,69 @@ textarea {
     gap: 8px;
   }
 
-  .compare-table th,
+  .compare-table-wrap {
+    overflow-x: visible;
+  }
+
+  .compare-table thead {
+    display: none;
+  }
+
+  .compare-table,
+  .compare-table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .compare-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .compare-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
   .compare-table td {
-    padding: 8px 10px;
-    font-size: 0.77rem;
+    display: block;
+    padding: 0;
+    border: none;
+    font-size: 0.8rem;
+  }
+
+  .compare-table td.dim-cell {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .compare-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-family: var(--font-sans);
+    font-size: 0.67rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink-muted);
+    margin-bottom: 2px;
+  }
+
+  .compare-table td.align-cell {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 4px;
+  }
+
+  .compare-table td.align-cell::before {
+    margin-bottom: 0;
   }
 
   .modal-backdrop {

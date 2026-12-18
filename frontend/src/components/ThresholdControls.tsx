@@ -66,7 +66,9 @@ export function ThresholdControls({ thresholds, onChange }: ThresholdControlsPro
             value={thresholds.kid_safe_min}
             onChange={(e) => update('kid_safe_min', Number(e.target.value))}
           />
-          <span className="slider-hint">Minimum `kid_safe_overall` score required for Green.</span>
+          <span className="slider-hint">
+            Minimum <code>kid_safe_overall</code> score required for Green.
+          </span>
         </label>
 
         <label className="slider-item">
