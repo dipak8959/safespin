@@ -80,6 +80,7 @@ export function SearchBar({
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
   const comboboxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const suppressNextSearchRef = useRef(false);
   const lastAutoAnalyzedUrlRef = useRef<string>('');
   const searchSeqRef = useRef(0);
@@ -168,10 +169,10 @@ export function SearchBar({
       setDropdownOpen(false);
       if (
         YOUTUBE_VIDEO_ID_PATTERN.test(trimmed) &&
-        trimmed !== lastAutoAnalyzedUrlRef.current &&
-        !loading
+        trimmed !== lastAutoAnalyzedUrlRef.current
       ) {
         lastAutoAnalyzedUrlRef.current = trimmed;
+        inputRef.current?.blur();
         onAnalyzeYoutube(trimmed);
       }
       return;
@@ -209,6 +210,7 @@ export function SearchBar({
   };
 
   const handleSelectSuggestion = (item: SongSuggestion) => {
+    inputRef.current?.blur();
     if (item.youtube_url) {
       lastAutoAnalyzedUrlRef.current = item.youtube_url;
       setInputSilently(item.youtube_url);
@@ -313,6 +315,7 @@ export function SearchBar({
                   <Search size={17} className="input-icon" />
                 )}
                 <input
+                  ref={inputRef}
                   id="song-query-input"
                   type="text"
                   enterKeyHint="search"
@@ -374,6 +377,7 @@ export function SearchBar({
                       ) : onOpenKeyPanel ? (
                         <button
                           type="button"
+                          onMouseDown={(e) => e.preventDefault()}
                           onClick={() => {
                             setDropdownOpen(false);
                             onOpenKeyPanel();
@@ -406,69 +410,89 @@ export function SearchBar({
                           key={`${item.title}-${item.artist}-${idx}`}
                           role="option"
                           aria-selected={false}
-                          onClick={() => {
-                            if (clickable && !loading) handleSelectSuggestion(item);
-                          }}
                         >
-                          <div className="suggestion-left">
-                            {item.thumbnail_url ? (
-                              <img
-                                src={item.thumbnail_url}
-                                alt=""
-                                className="suggestion-thumb"
-                                loading="lazy"
-                              />
-                            ) : (
-                              <div className="suggestion-thumb" />
-                            )}
-                            <div className="suggestion-meta">
-                              <div className="suggestion-title">{item.title}</div>
-                              <div className="suggestion-artist">
-                                {item.artist}
-                                {item.duration_seconds
-                                  ? ` · ${formatDuration(item.duration_seconds)}`
-                                  : ''}
+                          {clickable ? (
+                            <button
+                              type="button"
+                              className="suggestion-select-btn"
+                              onMouseDown={(e) => e.preventDefault()}
+                              onClick={() => handleSelectSuggestion(item)}
+                            >
+                              <div className="suggestion-left">
+                                {item.thumbnail_url ? (
+                                  <img
+                                    src={item.thumbnail_url}
+                                    alt=""
+                                    className="suggestion-thumb"
+                                    loading="lazy"
+                                  />
+                                ) : (
+                                  <div className="suggestion-thumb" />
+                                )}
+                                <div className="suggestion-meta">
+                                  <div className="suggestion-title">{item.title}</div>
+                                  <div className="suggestion-artist">
+                                    {item.artist}
+                                    {item.duration_seconds
+                                      ? ` · ${formatDuration(item.duration_seconds)}`
+                                      : ''}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <span className={`suggestion-pill ${item.youtube_url ? 'full' : 'preview'}`}>
+                                {item.youtube_url ? (
+                                  <>
+                                    <Play size={12} />
+                                    Full Song
+                                  </>
+                                ) : (
+                                  <>
+                                    <Headphones size={12} />
+                                    30s Preview
+                                  </>
+                                )}
+                              </span>
+                            </button>
+                          ) : (
+                            <div className="suggestion-left">
+                              {item.thumbnail_url ? (
+                                <img
+                                  src={item.thumbnail_url}
+                                  alt=""
+                                  className="suggestion-thumb"
+                                  loading="lazy"
+                                />
+                              ) : (
+                                <div className="suggestion-thumb" />
+                              )}
+                              <div className="suggestion-meta">
+                                <div className="suggestion-title">{item.title}</div>
+                                <div className="suggestion-artist">
+                                  {item.artist}
+                                  {item.duration_seconds
+                                    ? ` · ${formatDuration(item.duration_seconds)}`
+                                    : ''}
+                                </div>
                               </div>
                             </div>
-                          </div>
+                          )}
 
-                          <div className="suggestion-actions">
-                            {item.youtube_url ? (
-                              <span className="suggestion-pill full">
-                                <Play size={12} />
-                                Full Song
-                              </span>
-                            ) : item.audio_preview_url ? (
-                              <>
-                                <span className="suggestion-pill preview">
-                                  <Headphones size={12} />
-                                  30s Preview
-                                </span>
-                                <a
-                                  href={item.youtube_search_url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="btn-secondary btn-compact"
-                                  title="Open on YouTube to copy full-song URL"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  YouTube
-                                  <ExternalLink size={12} />
-                                </a>
-                              </>
-                            ) : (
+                          {!item.youtube_url && (
+                            <div className="suggestion-actions-ext">
                               <a
                                 href={item.youtube_search_url}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="btn-secondary btn-compact"
-                                onClick={(e) => e.stopPropagation()}
+                                title="Open on YouTube to copy full-song URL"
+                                onMouseDown={(e) => e.preventDefault()}
                               >
-                                Find on YouTube
+                                {clickable ? 'YouTube' : 'Find on YouTube'}
                                 <ExternalLink size={12} />
                               </a>
-                            )}
-                          </div>
+                            </div>
+                          )}
                         </li>
                       );
                     })}
@@ -507,8 +531,8 @@ export function SearchBar({
                   key={sample.url}
                   type="button"
                   className="sample-chip"
-                  disabled={loading}
                   onClick={() => {
+                    inputRef.current?.blur();
                     lastAutoAnalyzedUrlRef.current = sample.url;
                     setInputSilently(sample.url);
                     onAnalyzeYoutube(sample.url, {

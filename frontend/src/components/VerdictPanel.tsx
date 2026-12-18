@@ -1,10 +1,13 @@
-import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Music, ShieldAlert } from 'lucide-react';
 import type { QuestionAnswer, Verdict } from '../api/client';
 
 interface VerdictPanelProps {
   verdict: Verdict;
   answers: Record<string, QuestionAnswer>;
   source: 'live_gemini_decision_2' | 'simulator';
+  trackTitle?: string | null;
+  trackArtist?: string | null;
+  analysisKind?: 'Full Song' | '30s Preview' | 'Text';
 }
 
 function pct(val: number): string {
@@ -28,7 +31,13 @@ function formatVerdictLabel(status: Verdict['status']): string {
   return 'Needs Review';
 }
 
-export function VerdictPanel({ verdict, answers }: VerdictPanelProps) {
+export function VerdictPanel({
+  verdict,
+  answers,
+  trackTitle,
+  trackArtist,
+  analysisKind,
+}: VerdictPanelProps) {
   const noulAnswers = Object.values(answers).filter((a) => a.type === 'noul');
   const choiceAnswer = answers.audience_rating;
   const scoreAnswer = answers.profanity_severity;
@@ -44,7 +53,7 @@ export function VerdictPanel({ verdict, answers }: VerdictPanelProps) {
     <div className="stack-col">
       <section className={`verdict-banner ${verdict.status}`} aria-live="polite">
         <div className="verdict-top">
-          <div>
+          <div style={{ minWidth: 0, width: '100%' }}>
             <div className="verdict-kicker">
               <VerdictIcon size={15} />
               <span>{formatVerdictLabel(verdict.status)}</span>
@@ -53,6 +62,16 @@ export function VerdictPanel({ verdict, answers }: VerdictPanelProps) {
               )}
             </div>
             <h2 className="verdict-headline">{verdict.headline}</h2>
+            {trackTitle && (
+              <div className="verdict-track-row">
+                <Music size={13} style={{ flexShrink: 0 }} />
+                <span className="verdict-track-name">
+                  {trackTitle}
+                  {trackArtist ? ` — ${trackArtist}` : ''}
+                </span>
+                {analysisKind && <span className="verdict-track-kind">{analysisKind}</span>}
+              </div>
+            )}
           </div>
         </div>
 

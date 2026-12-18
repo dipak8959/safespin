@@ -744,14 +744,31 @@ function validateAudioPreviewUrl(rawUrl: string): string {
   return cleaned;
 }
 
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) / 4294967295; // [0, 1]
+}
+
+function clampProb(v: number): number {
+  return Number(Math.max(0.001, Math.min(0.996, v)).toFixed(3));
+}
+
 function buildSimulatedResponse(
   mode: 'youtube' | 'audio_preview' | 'text',
   videoMeta: VideoMetadata | null,
   textContent?: string,
-  songTitle?: string
+  songTitle?: string,
+  demoProfile?: 'clean' | 'explicit' | 'borderline' | null,
+  seedKey?: string
 ): { rawResponse: Record<string, unknown>; inputTokens: number } {
   let profile: 'clean' | 'borderline' | 'explicit' = 'clean';
-  if (videoMeta) {
+  if (demoProfile === 'explicit' || demoProfile === 'borderline') {
+    profile = demoProfile;
+  } else if (videoMeta) {
     const curated = CURATED_DEMO_SONGS.find((s) => s.video_id === videoMeta.video_id);
     if (curated?.demo_profile) {
       profile = curated.demo_profile;
@@ -770,89 +787,105 @@ function buildSimulatedResponse(
     else if (/\b(damn|hell|crap|gun|kill|blood|drunk|weed)\b/.test(t)) profile = 'borderline';
   }
 
+  // Deterministic per-track micro-variation so different songs never look frozen
+  const seed = seedKey || videoMeta?.video_id || songTitle || textContent || 'default';
+  const r1 = hashSeed(`${seed}:1`) - 0.5; // [-0.5, 0.5]
+  const r2 = hashSeed(`${seed}:2`) - 0.5;
+  const r3 = hashSeed(`${seed}:3`) - 0.5;
+  const tokJitter = Math.round(r1 * 420);
+
   let rawAnswers: Record<string, unknown>;
   let inputTokens: number;
 
   if (profile === 'explicit') {
+    const prof = clampProb(0.955 + r1 * 0.04);
+    const kid = clampProb(0.042 + r2 * 0.03);
+    const sev = Number((3.15 + r3 * 0.5).toFixed(2));
     rawAnswers = {
-      contains_profanity: { type: 'noul', noul: 0.964, confidence: 0.964 },
-      contains_slurs_or_hate: { type: 'noul', noul: 0.042, confidence: 0.958 },
-      contains_sexual_explicit: { type: 'noul', noul: 0.285, confidence: 0.715 },
-      contains_violence_drugs: { type: 'noul', noul: 0.612, confidence: 0.612 },
-      kid_safe_overall: { type: 'noul', noul: 0.038, confidence: 0.962 },
+      contains_profanity: { type: 'noul', noul: prof, confidence: prof },
+      contains_slurs_or_hate: { type: 'noul', noul: clampProb(0.042 + r2 * 0.03), confidence: clampProb(0.958 - r2 * 0.03) },
+      contains_sexual_explicit: { type: 'noul', noul: clampProb(0.285 + r3 * 0.14), confidence: clampProb(0.74 - Math.abs(r3) * 0.08) },
+      contains_violence_drugs: { type: 'noul', noul: clampProb(0.58 + r1 * 0.16), confidence: clampProb(0.68 + r2 * 0.08) },
+      kid_safe_overall: { type: 'noul', noul: kid, confidence: clampProb(1 - kid) },
       audience_rating: {
         type: 'choice',
         choice: 'explicit_18_plus',
-        confidence: 0.941,
-        probabilities: { all_ages: 0.006, teen_pg13: 0.051, explicit_18_plus: 0.941, insufficient_audio: 0.002 },
+        confidence: clampProb(0.935 + r1 * 0.04),
+        probabilities: { all_ages: 0.006, teen_pg13: 0.055, explicit_18_plus: clampProb(0.937 + r1 * 0.03), insufficient_audio: 0.002 },
       },
       profanity_severity: {
         type: 'score',
-        score: 3.18,
-        confidence: 0.89,
+        score: sev,
+        confidence: clampProb(0.89 + r2 * 0.05),
         probabilities: { '0': 0.005, '1': 0.025, '2': 0.14, '3': 0.45, '4': 0.38 },
         legend: SEVERITY_LEGEND,
       },
     };
     inputTokens =
       mode === 'youtube'
-        ? 24800
+        ? 24800 + tokJitter
         : mode === 'audio_preview'
-          ? 1480
+          ? 1480 + Math.round(r1 * 180)
           : Math.max(280, Math.round((textContent?.length || 0) / 4));
   } else if (profile === 'borderline') {
+    const prof = clampProb(0.22 + r1 * 0.09);
+    const kid = clampProb(0.61 + r2 * 0.12);
+    const sev = Number((1.14 + r3 * 0.36).toFixed(2));
     rawAnswers = {
-      contains_profanity: { type: 'noul', noul: 0.21, confidence: 0.79 },
-      contains_slurs_or_hate: { type: 'noul', noul: 0.018, confidence: 0.982 },
-      contains_sexual_explicit: { type: 'noul', noul: 0.065, confidence: 0.935 },
-      contains_violence_drugs: { type: 'noul', noul: 0.44, confidence: 0.56 },
-      kid_safe_overall: { type: 'noul', noul: 0.61, confidence: 0.61 },
+      contains_profanity: { type: 'noul', noul: prof, confidence: clampProb(1 - prof) },
+      contains_slurs_or_hate: { type: 'noul', noul: clampProb(0.018 + r2 * 0.014), confidence: clampProb(0.982 - r2 * 0.014) },
+      contains_sexual_explicit: { type: 'noul', noul: clampProb(0.068 + r3 * 0.04), confidence: clampProb(0.932 - r3 * 0.04) },
+      contains_violence_drugs: { type: 'noul', noul: clampProb(0.42 + r1 * 0.14), confidence: clampProb(0.58 + Math.abs(r2) * 0.08) },
+      kid_safe_overall: { type: 'noul', noul: kid, confidence: clampProb(Math.max(kid, 1 - kid)) },
       audience_rating: {
         type: 'choice',
         choice: 'teen_pg13',
-        confidence: 0.72,
-        probabilities: { all_ages: 0.19, teen_pg13: 0.72, explicit_18_plus: 0.08, insufficient_audio: 0.01 },
+        confidence: clampProb(0.72 + r1 * 0.08),
+        probabilities: { all_ages: 0.19, teen_pg13: clampProb(0.72 + r1 * 0.06), explicit_18_plus: 0.08, insufficient_audio: 0.01 },
       },
       profanity_severity: {
         type: 'score',
-        score: 1.14,
-        confidence: 0.71,
+        score: sev,
+        confidence: clampProb(0.71 + r2 * 0.07),
         probabilities: { '0': 0.24, '1': 0.44, '2': 0.26, '3': 0.05, '4': 0.01 },
         legend: SEVERITY_LEGEND,
       },
     };
     inputTokens =
       mode === 'youtube'
-        ? 26400
+        ? 26400 + tokJitter
         : mode === 'audio_preview'
-          ? 1520
+          ? 1520 + Math.round(r1 * 180)
           : Math.max(260, Math.round((textContent?.length || 0) / 4));
   } else {
+    const prof = clampProb(0.018 + r1 * 0.022);
+    const kid = clampProb(0.962 + r2 * 0.046);
+    const sev = Number(Math.max(0.02, 0.08 + r3 * 0.09).toFixed(2));
     rawAnswers = {
-      contains_profanity: { type: 'noul', noul: 0.014, confidence: 0.986 },
-      contains_slurs_or_hate: { type: 'noul', noul: 0.004, confidence: 0.996 },
-      contains_sexual_explicit: { type: 'noul', noul: 0.011, confidence: 0.989 },
-      contains_violence_drugs: { type: 'noul', noul: 0.019, confidence: 0.981 },
-      kid_safe_overall: { type: 'noul', noul: 0.978, confidence: 0.978 },
+      contains_profanity: { type: 'noul', noul: prof, confidence: clampProb(1 - prof) },
+      contains_slurs_or_hate: { type: 'noul', noul: clampProb(0.005 + r2 * 0.005), confidence: clampProb(0.995 - r2 * 0.005) },
+      contains_sexual_explicit: { type: 'noul', noul: clampProb(0.014 + r3 * 0.014), confidence: clampProb(0.986 - r3 * 0.014) },
+      contains_violence_drugs: { type: 'noul', noul: clampProb(0.021 + r1 * 0.018), confidence: clampProb(0.979 - r1 * 0.018) },
+      kid_safe_overall: { type: 'noul', noul: kid, confidence: kid },
       audience_rating: {
         type: 'choice',
         choice: 'all_ages',
-        confidence: 0.971,
-        probabilities: { all_ages: 0.971, teen_pg13: 0.024, explicit_18_plus: 0.002, insufficient_audio: 0.003 },
+        confidence: clampProb(0.958 + r2 * 0.04),
+        probabilities: { all_ages: clampProb(0.958 + r2 * 0.03), teen_pg13: clampProb(0.034 - r2 * 0.02), explicit_18_plus: 0.003, insufficient_audio: 0.005 },
       },
       profanity_severity: {
         type: 'score',
-        score: 0.06,
-        confidence: 0.96,
-        probabilities: { '0': 0.945, '1': 0.05, '2': 0.005, '3': 0.0, '4': 0.0 },
+        score: sev,
+        confidence: clampProb(0.945 + r1 * 0.04),
+        probabilities: { '0': 0.93, '1': 0.06, '2': 0.008, '3': 0.002, '4': 0.0 },
         legend: SEVERITY_LEGEND,
       },
     };
     inputTokens =
       mode === 'youtube'
-        ? 23178
+        ? 23178 + tokJitter
         : mode === 'audio_preview'
-          ? 1460
+          ? 1380 + Math.round(r1 * 240)
           : Math.max(240, Math.round((textContent?.length || 0) / 4));
   }
 
@@ -876,6 +909,7 @@ export async function standaloneAnalyzeSong(payload: {
   artist?: string;
   thumbnail_url?: string;
   youtube_search_url?: string;
+  demo_profile?: 'clean' | 'explicit' | 'borderline' | null;
   simulate: boolean;
   compare_with_llm?: boolean;
   thresholds: ThresholdConfig;
@@ -1004,7 +1038,9 @@ export async function standaloneAnalyzeSong(payload: {
       payload.mode,
       videoMeta,
       payload.text_content,
-      payload.song_title
+      payload.song_title,
+      payload.demo_profile,
+      cacheId
     );
     rawResponse = sim.rawResponse;
     inputTokens = sim.inputTokens;

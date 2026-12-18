@@ -217,6 +217,7 @@ export async function analyzeSong(payload: {
   artist?: string;
   thumbnail_url?: string;
   youtube_search_url?: string;
+  demo_profile?: 'clean' | 'explicit' | 'borderline' | null;
   simulate: boolean;
   compare_with_llm?: boolean;
   thresholds: ThresholdConfig;
@@ -225,7 +226,7 @@ export async function analyzeSong(payload: {
   if (useStandaloneMode) {
     return standaloneAnalyzeSong(payload);
   }
-  const { byokApiKey: _unused, ...backendPayload } = payload;
+  const { byokApiKey: _unusedKey, demo_profile: _unusedProfile, ...backendPayload } = payload;
   const res = await fetch('/api/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

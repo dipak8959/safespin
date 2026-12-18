@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, ExternalLink, KeyRound, Radio, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { AlertCircle, ExternalLink, KeyRound, Loader2, Radio, X } from 'lucide-react';
 import {
   analyzeSong,
   DEFAULT_THRESHOLDS,
@@ -19,6 +19,11 @@ import { ApiInspector } from './components/ApiInspector';
 
 const SESSION_GEMINI_KEY = 'song_decision_guard_gemini_key';
 const SESSION_YOUTUBE_KEY = 'song_decision_guard_youtube_key';
+
+type LastAnalysisTarget =
+  | { kind: 'youtube'; url: string; meta?: { title?: string; artist?: string } }
+  | { kind: 'audio_preview'; item: SongSuggestion }
+  | { kind: 'text'; text: string };
 
 function readSession(key: string): string {
   try {
@@ -52,8 +57,13 @@ export default function App() {
   const [thresholds, setThresholds] = useState<ThresholdConfig>(DEFAULT_THRESHOLDS);
 
   const [loading, setLoading] = useState(false);
+  const [evaluatingLabel, setEvaluatingLabel] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const [resultRevision, setResultRevision] = useState(0);
+
+  const analyzeSeqRef = useRef(0);
+  const lastTargetRef = useRef<LastAnalysisTarget | null>(null);
 
   useEffect(() => {
     fetchHealth().then((h) => {
@@ -90,15 +100,8 @@ export default function App() {
   const hasLiveKey = isStandalone ? Boolean(byokKey.trim()) : Boolean(health?.gemini_configured);
   const hasYoutubeKey = isStandalone ? Boolean(ytKey.trim()) : Boolean(health?.youtube_configured);
 
-  const handleSwitchToLive = () => {
-    setSimulate(false);
-    if (isStandalone && !byokKey.trim()) {
-      setShowKeyModal(true);
-    }
-  };
-
-  const ensureLiveKeyIfNeeded = (): boolean => {
-    if (isStandalone && !simulate && !byokKey.trim()) {
+  const ensureLiveKeyIfNeeded = (nextSimulate: boolean): boolean => {
+    if (isStandalone && !nextSimulate && !byokKey.trim()) {
       setShowKeyModal(true);
       setError('Add your free Google AI Studio API key in the API Keys modal (or switch to Simulator Mode).');
       return false;
@@ -106,77 +109,109 @@ export default function App() {
     return true;
   };
 
-  const handleAnalyzeYoutube = async (
+  const runAnalysis = async (target: LastAnalysisTarget, simulateOverride?: boolean) => {
+    const effectiveSimulate = simulateOverride ?? simulate;
+    if (!ensureLiveKeyIfNeeded(effectiveSimulate)) return;
+
+    const seq = ++analyzeSeqRef.current;
+    lastTargetRef.current = target;
+    setLoading(true);
+    setError(null);
+
+    if (target.kind === 'youtube') {
+      setEvaluatingLabel(
+        target.meta?.title
+          ? `${target.meta.title}${target.meta.artist ? ` — ${target.meta.artist}` : ''}`
+          : 'YouTube track'
+      );
+    } else if (target.kind === 'audio_preview') {
+      setEvaluatingLabel(`${target.item.title} — ${target.item.artist}`);
+    } else {
+      setEvaluatingLabel('Pasted lyrics / text');
+    }
+
+    try {
+      const res =
+        target.kind === 'youtube'
+          ? await analyzeSong({
+              mode: 'youtube',
+              youtube_url: target.url,
+              song_title: target.meta?.title,
+              artist: target.meta?.artist,
+              simulate: effectiveSimulate,
+              compare_with_llm: compareWithLlm,
+              thresholds,
+              byokApiKey: byokKey,
+            })
+          : target.kind === 'audio_preview'
+            ? await analyzeSong({
+                mode: 'audio_preview',
+                audio_preview_url: target.item.audio_preview_url!,
+                song_title: target.item.title,
+                artist: target.item.artist,
+                thumbnail_url: target.item.thumbnail_url || undefined,
+                youtube_search_url: target.item.youtube_search_url,
+                demo_profile: target.item.demo_profile,
+                simulate: effectiveSimulate,
+                compare_with_llm: compareWithLlm,
+                thresholds,
+                byokApiKey: byokKey,
+              })
+            : await analyzeSong({
+                mode: 'text',
+                text_content: target.text,
+                simulate: effectiveSimulate,
+                compare_with_llm: compareWithLlm,
+                thresholds,
+                byokApiKey: byokKey,
+              });
+
+      if (seq !== analyzeSeqRef.current) return;
+      setResult(res);
+      setResultRevision((prev) => prev + 1);
+    } catch (err) {
+      if (seq !== analyzeSeqRef.current) return;
+      setError(err instanceof Error ? err.message : 'Evaluation failed.');
+    } finally {
+      if (seq === analyzeSeqRef.current) {
+        setLoading(false);
+        setEvaluatingLabel(null);
+      }
+    }
+  };
+
+  const handleSwitchToLive = () => {
+    setSimulate(false);
+    if (isStandalone && !byokKey.trim()) {
+      setShowKeyModal(true);
+      return;
+    }
+    if (lastTargetRef.current) {
+      void runAnalysis(lastTargetRef.current, false);
+    }
+  };
+
+  const handleSwitchToSimulator = () => {
+    setSimulate(true);
+    if (lastTargetRef.current) {
+      void runAnalysis(lastTargetRef.current, true);
+    }
+  };
+
+  const handleAnalyzeYoutube = (
     url: string,
     meta?: { title?: string; artist?: string }
   ) => {
-    if (!ensureLiveKeyIfNeeded()) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await analyzeSong({
-        mode: 'youtube',
-        youtube_url: url,
-        song_title: meta?.title,
-        artist: meta?.artist,
-        simulate,
-        compare_with_llm: compareWithLlm,
-        thresholds,
-        byokApiKey: byokKey,
-      });
-      setResult(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Evaluation failed.');
-    } finally {
-      setLoading(false);
-    }
+    void runAnalysis({ kind: 'youtube', url, meta });
   };
 
-  const handleAnalyzeAudioPreview = async (item: SongSuggestion) => {
+  const handleAnalyzeAudioPreview = (item: SongSuggestion) => {
     if (!item.audio_preview_url) return;
-    if (!ensureLiveKeyIfNeeded()) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await analyzeSong({
-        mode: 'audio_preview',
-        audio_preview_url: item.audio_preview_url,
-        song_title: item.title,
-        artist: item.artist,
-        thumbnail_url: item.thumbnail_url || undefined,
-        youtube_search_url: item.youtube_search_url,
-        simulate,
-        compare_with_llm: compareWithLlm,
-        thresholds,
-        byokApiKey: byokKey,
-      });
-      setResult(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Evaluation failed.');
-    } finally {
-      setLoading(false);
-    }
+    void runAnalysis({ kind: 'audio_preview', item });
   };
 
-  const handleAnalyzeText = async (text: string) => {
-    if (!ensureLiveKeyIfNeeded()) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await analyzeSong({
-        mode: 'text',
-        text_content: text,
-        simulate,
-        compare_with_llm: compareWithLlm,
-        thresholds,
-        byokApiKey: byokKey,
-      });
-      setResult(res);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Evaluation failed.');
-    } finally {
-      setLoading(false);
-    }
+  const handleAnalyzeText = (text: string) => {
+    void runAnalysis({ kind: 'text', text });
   };
 
   const handleThresholdChange = async (next: ThresholdConfig) => {
@@ -191,6 +226,19 @@ export default function App() {
       // ignore transient slider errors
     }
   };
+
+  const currentTrackTitle =
+    result?.video_meta?.title ??
+    result?.audio_meta?.title ??
+    (result ? 'Pasted Text / Lyrics' : null);
+  const currentTrackArtist = result?.video_meta?.author ?? result?.audio_meta?.artist ?? null;
+  const currentAnalysisKind: 'Full Song' | '30s Preview' | 'Text' | undefined = result?.video_meta
+    ? 'Full Song'
+    : result?.audio_meta
+      ? '30s Preview'
+      : result
+        ? 'Text'
+        : undefined;
 
   return (
     <div className="app-shell">
@@ -236,7 +284,7 @@ export default function App() {
               id="mode-sim-btn"
               type="button"
               className={simulate ? 'active' : ''}
-              onClick={() => setSimulate(true)}
+              onClick={handleSwitchToSimulator}
             >
               Simulator
             </button>
@@ -266,13 +314,29 @@ export default function App() {
           </div>
         )}
 
+        {loading && (
+          <div className="analyzing-banner" role="status" aria-live="polite">
+            <Loader2 size={16} className="spin" style={{ color: 'var(--accent)', flexShrink: 0 }} />
+            <span>
+              Analyzing <strong>{evaluatingLabel || 'song'}</strong>
+              {simulate ? ' (Simulator)' : ' via Gemini Decision 2'}…
+            </span>
+          </div>
+        )}
+
         {result ? (
-          <>
+          <div
+            key={resultRevision}
+            className={`results-container ${loading ? 'results-refreshing' : ''}`}
+          >
             <div className="results-grid">
               <VerdictPanel
                 verdict={result.verdict}
                 answers={result.answers}
                 source={result.source}
+                trackTitle={currentTrackTitle}
+                trackArtist={currentTrackArtist}
+                analysisKind={currentAnalysisKind}
               />
 
               <div className="stack-col">
@@ -287,7 +351,7 @@ export default function App() {
 
             <LlmBenchmarkCard result={result} />
             <ApiInspector result={result} />
-          </>
+          </div>
         ) : (
           <section className="empty-state" aria-label="How Gemini Decision 2 works">
             <article className="pillar-card">
@@ -428,6 +492,9 @@ export default function App() {
                 onClick={() => {
                   setError(null);
                   setShowKeyModal(false);
+                  if (!simulate && byokKey.trim() && lastTargetRef.current && result?.source !== 'live_gemini_decision_2') {
+                    void runAnalysis(lastTargetRef.current, false);
+                  }
                 }}
               >
                 Done

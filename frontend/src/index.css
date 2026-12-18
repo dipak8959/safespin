@@ -1686,3 +1686,131 @@ textarea {
     width: 100%;
   }
 }
+
+/* Semantic suggestion select button & live refresh feedback */
+.suggestion-select-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(196, 85, 45, 0.14);
+}
+
+.suggestion-select-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.suggestion-actions-ext {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+}
+
+.verdict-track-row {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(26, 25, 23, 0.1);
+  font-size: 0.78rem;
+  color: var(--ink-primary);
+}
+
+.verdict-track-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.verdict-track-kind {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--ink-secondary);
+}
+
+.analyzing-banner {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(196, 85, 45, 0.28);
+  background: var(--accent-soft);
+  color: var(--ink-primary);
+  font-size: 0.86rem;
+}
+
+.results-container {
+  animation: resultRefresh 0.24s ease-out;
+  transition: opacity 0.18s ease;
+}
+
+.results-container.results-refreshing {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+@keyframes resultRefresh {
+  from {
+    opacity: 0.25;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .suggestion-select-btn {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .suggestion-select-btn .suggestion-pill {
+    justify-content: center;
+    min-height: 36px;
+  }
+
+  .suggestion-actions-ext {
+    width: 100%;
+  }
+
+  .suggestion-actions-ext .btn-secondary {
+    width: 100%;
+    justify-content: center;
+    min-height: 36px;
+  }
+
+  .verdict-track-name {
+    white-space: normal;
+  }
+}
+

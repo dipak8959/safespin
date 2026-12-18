@@ -15,6 +15,7 @@ export function VideoPreview({ meta }: VideoPreviewProps) {
 
       <div className="video-frame-wrap">
         <iframe
+          key={meta.video_id}
           src={meta.embed_url}
           title={meta.title}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -92,6 +93,7 @@ export function AudioPreviewCard({ meta }: AudioPreviewCardProps) {
       </div>
 
       <audio
+        key={meta.preview_url}
         controls
         preload="none"
         src={meta.preview_url}
