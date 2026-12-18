@@ -314,20 +314,52 @@ export default function App() {
           </div>
         )}
 
-        {loading && (
-          <div className="analyzing-banner" role="status" aria-live="polite">
-            <Loader2 size={16} className="spin" style={{ color: 'var(--accent)', flexShrink: 0 }} />
-            <span>
-              Analyzing <strong>{evaluatingLabel || 'song'}</strong>
-              {simulate ? ' (Simulator)' : ' via Gemini Decision 2'}…
-            </span>
-          </div>
-        )}
+        {loading && !result ? (
+          <div className="results-container results-skeleton" role="status" aria-live="polite" aria-label="Analyzing song">
+            <div className="results-grid">
+              <div className="stack-col">
+                <section className="verdict-banner verdict-skeleton">
+                  <div className="skeleton-kicker">
+                    <Loader2 size={14} className="spin" style={{ color: 'var(--accent)' }} />
+                    <span>Analyzing {evaluatingLabel || 'song'}…</span>
+                  </div>
+                  <div className="skeleton-line skeleton-title" />
+                  <div className="verdict-metrics" style={{ marginTop: '16px' }}>
+                    <div className="skeleton-metric" />
+                    <div className="skeleton-metric" />
+                    <div className="skeleton-metric" />
+                  </div>
+                </section>
 
-        {result ? (
+                <section className="surface-card card-analyzing-shimmer">
+                  <div className="skeleton-line skeleton-heading" />
+                  <div className="skeleton-bars">
+                    <div className="skeleton-bar-row" />
+                    <div className="skeleton-bar-row" />
+                    <div className="skeleton-bar-row" />
+                    <div className="skeleton-bar-row" />
+                    <div className="skeleton-bar-row" />
+                  </div>
+                </section>
+              </div>
+
+              <div className="stack-col">
+                <section className="surface-card card-analyzing-shimmer">
+                  <div className="skeleton-line skeleton-heading" />
+                  <div className="skeleton-media" />
+                </section>
+                <ThresholdControls
+                  thresholds={thresholds}
+                  onChange={handleThresholdChange}
+                />
+              </div>
+            </div>
+          </div>
+        ) : result ? (
           <div
             key={resultRevision}
-            className={`results-container ${loading ? 'results-refreshing' : ''}`}
+            className={`results-container ${loading ? 'results-analyzing' : ''}`}
+            aria-busy={loading}
           >
             <div className="results-grid">
               <VerdictPanel

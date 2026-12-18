@@ -1752,27 +1752,117 @@ textarea {
   color: var(--ink-secondary);
 }
 
-.analyzing-banner {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  border-radius: var(--radius-md);
-  border: 1px solid rgba(37, 99, 235, 0.24);
-  background: var(--accent-soft);
-  color: var(--ink-primary);
-  font-size: 0.86rem;
-}
-
 .results-container {
   animation: resultRefresh 0.24s ease-out;
-  transition: opacity 0.18s ease;
 }
 
-.results-container.results-refreshing {
-  opacity: 0.45;
+.results-container.results-analyzing {
   pointer-events: none;
+}
+
+.results-container.results-analyzing .verdict-banner,
+.results-container.results-analyzing .surface-card,
+.card-analyzing-shimmer,
+.verdict-skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.results-container.results-analyzing .verdict-banner::after,
+.results-container.results-analyzing .surface-card::after,
+.card-analyzing-shimmer::after,
+.verdict-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.58) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: cardShimmer 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.results-container.results-analyzing .verdict-banner,
+.results-container.results-analyzing .surface-card {
+  animation: cardPulse 1.5s ease-in-out infinite;
+}
+
+.verdict-skeleton {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.skeleton-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  margin-bottom: 10px;
+}
+
+.skeleton-line,
+.skeleton-metric,
+.skeleton-bar-row,
+.skeleton-media {
+  border-radius: 8px;
+  background: var(--bg-subtle);
+}
+
+.skeleton-title {
+  height: 24px;
+  width: 68%;
+}
+
+.skeleton-heading {
+  height: 18px;
+  width: 44%;
+  margin-bottom: 16px;
+}
+
+.skeleton-metric {
+  height: 58px;
+}
+
+.skeleton-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-bar-row {
+  height: 26px;
+  width: 100%;
+}
+
+.skeleton-media {
+  height: 128px;
+  width: 100%;
+}
+
+@keyframes cardShimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes cardPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 0.48;
+  }
 }
 
 @keyframes resultRefresh {
