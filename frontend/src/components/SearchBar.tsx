@@ -82,6 +82,7 @@ export function SearchBar({
   const comboboxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const suppressNextSearchRef = useRef(false);
+  const savedValueOnFocusRef = useRef<string | null>(null);
   const lastAutoAnalyzedUrlRef = useRef<string>('');
   const searchSeqRef = useRef(0);
   const debounceTimerRef = useRef<number | null>(null);
@@ -124,6 +125,7 @@ export function SearchBar({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setDropdownOpen(false);
+        inputRef.current?.blur();
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
@@ -156,7 +158,6 @@ export function SearchBar({
       setSearching(false);
       setHasSearched(false);
       setDropdownOpen(false);
-      lastAutoAnalyzedUrlRef.current = '';
       return;
     }
 
@@ -172,6 +173,7 @@ export function SearchBar({
         trimmed !== lastAutoAnalyzedUrlRef.current
       ) {
         lastAutoAnalyzedUrlRef.current = trimmed;
+        savedValueOnFocusRef.current = null;
         inputRef.current?.blur();
         onAnalyzeYoutube(trimmed);
       }
@@ -210,16 +212,18 @@ export function SearchBar({
   };
 
   const handleSelectSuggestion = (item: SongSuggestion) => {
-    inputRef.current?.blur();
+    savedValueOnFocusRef.current = null;
     if (item.youtube_url) {
       lastAutoAnalyzedUrlRef.current = item.youtube_url;
       setInputSilently(item.youtube_url);
+      inputRef.current?.blur();
       onAnalyzeYoutube(item.youtube_url, {
         title: item.title,
         artist: item.artist,
       });
     } else if (item.audio_preview_url) {
       setInputSilently(`${item.title} — ${item.artist}`);
+      inputRef.current?.blur();
       onAnalyzeAudioPreview(item);
     }
   };
@@ -322,8 +326,27 @@ export function SearchBar({
                   className="text-input text-input-solo"
                   value={queryOrUrl}
                   onFocus={() => {
-                    if ((suggestions.length > 0 || hasSearched) && !isDirectUrl && trimmedQuery) {
-                      setDropdownOpen(true);
+                    if (queryOrUrl.trim()) {
+                      savedValueOnFocusRef.current = queryOrUrl;
+                      searchSeqRef.current += 1;
+                      if (debounceTimerRef.current !== null) {
+                        window.clearTimeout(debounceTimerRef.current);
+                        debounceTimerRef.current = null;
+                      }
+                      setDropdownOpen(false);
+                      setSearching(false);
+                      setHasSearched(false);
+                      setSuggestions([]);
+                      suppressNextSearchRef.current = true;
+                      setQueryOrUrl('');
+                    }
+                  }}
+                  onBlur={() => {
+                    const saved = savedValueOnFocusRef.current;
+                    savedValueOnFocusRef.current = null;
+                    if (!queryOrUrl.trim() && saved) {
+                      suppressNextSearchRef.current = true;
+                      setQueryOrUrl(saved);
                     }
                   }}
                   onChange={(e) => {
@@ -342,7 +365,9 @@ export function SearchBar({
                     type="button"
                     className="input-clear-btn"
                     aria-label="Clear search"
+                    onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
+                      savedValueOnFocusRef.current = null;
                       suppressNextSearchRef.current = false;
                       searchSeqRef.current += 1;
                       setQueryOrUrl('');
@@ -531,10 +556,12 @@ export function SearchBar({
                   key={sample.url}
                   type="button"
                   className="sample-chip"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
-                    inputRef.current?.blur();
+                    savedValueOnFocusRef.current = null;
                     lastAutoAnalyzedUrlRef.current = sample.url;
                     setInputSilently(sample.url);
+                    inputRef.current?.blur();
                     onAnalyzeYoutube(sample.url, {
                       title: sample.label,
                       artist: sample.artist,
