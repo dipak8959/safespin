@@ -685,14 +685,8 @@ textarea {
 }
 
 .verdict-banner.EXPLICIT {
-  background: var(--bg-surface);
-  border-color: var(--border-strong);
-  border-left: 4px solid var(--danger-bar);
-  color: var(--ink-primary);
-  box-shadow: var(--shadow-sm);
-}
-
-.verdict-banner.EXPLICIT .verdict-kicker {
+  background: var(--danger-bg);
+  border-color: rgba(166, 30, 34, 0.24);
   color: var(--danger-fg);
 }
 
