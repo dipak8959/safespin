@@ -1327,3 +1327,203 @@ textarea {
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* Mobile-First Responsive Refinements (<= 640px) */
+@media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  .app-shell {
+    padding: 14px 14px 48px;
+  }
+
+  .app-header {
+    align-items: flex-start;
+    gap: 12px;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+  }
+
+  .app-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .brand-subtitle {
+    font-size: 0.84rem;
+    line-height: 1.4;
+  }
+
+  .header-controls {
+    width: 100%;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .status-chip {
+    padding: 6px 10px;
+    font-size: 0.72rem;
+  }
+
+  .mode-toggle button {
+    padding: 7px 10px;
+    font-size: 0.78rem;
+  }
+
+  .surface-card {
+    padding: 14px;
+    border-radius: var(--radius-md);
+  }
+
+  .workbench-header {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .tab-strip {
+    width: 100%;
+  }
+
+  .tab-strip button {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 0.8rem;
+  }
+
+  .search-row {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* 16px prevents iOS Safari auto-zoom on focus */
+  .text-input,
+  .lyrics-textarea,
+  .byok-input {
+    font-size: 16px;
+  }
+
+  .btn-primary {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .suggestions-panel {
+    max-height: 62dvh;
+  }
+
+  .suggestion-list {
+    max-height: 48dvh;
+  }
+
+  .suggestion-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 11px 12px;
+  }
+
+  .suggestion-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .suggestion-actions .btn-secondary {
+    justify-content: center;
+    min-height: 36px;
+  }
+
+  .suggestion-actions > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .samples-row {
+    gap: 6px;
+  }
+
+  .sample-chip {
+    padding: 6px 10px;
+    font-size: 0.75rem;
+  }
+
+  .verdict-banner {
+    padding: 16px 14px;
+    border-radius: var(--radius-md);
+  }
+
+  .verdict-headline {
+    font-size: 1.08rem;
+  }
+
+  .verdict-metrics {
+    gap: 8px;
+  }
+
+  .metric-box {
+    padding: 8px 9px;
+  }
+
+  .metric-label {
+    font-size: 0.64rem;
+  }
+
+  .metric-value {
+    font-size: 1.02rem;
+  }
+
+  .mini-dist-row {
+    grid-template-columns: 94px 1fr 44px;
+    font-size: 0.74rem;
+  }
+
+  .telemetry-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .compare-table th,
+  .compare-table td {
+    padding: 8px 10px;
+    font-size: 0.77rem;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+    align-items: flex-end;
+  }
+
+  .modal-card {
+    max-height: 88dvh;
+    overflow-y: auto;
+    border-radius: var(--radius-md);
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .modal-input-row {
+    flex-direction: column;
+  }
+
+  .modal-input-row .btn-secondary {
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  .modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .modal-footer .btn-primary {
+    width: 100%;
+  }
+}

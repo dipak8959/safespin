@@ -164,18 +164,24 @@ async function parseApiResponse<T>(res: Response): Promise<T> {
 }
 
 export async function fetchHealth(): Promise<HealthResponse> {
-  try {
-    const res = await fetch('/api/health');
-    const contentType = res.headers.get('content-type') || '';
-    if (res.ok && contentType.includes('application/json')) {
-      const data = await res.json();
-      if (data && data.status === 'ok') {
-        useStandaloneMode = false;
-        return { ...data, runtime: 'fastapi' };
+  const isStaticHost =
+    typeof window !== 'undefined' &&
+    (window.location.hostname.endsWith('.github.io') || window.location.protocol === 'file:');
+
+  if (!isStaticHost) {
+    try {
+      const res = await fetch('/api/health');
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (data && data.status === 'ok') {
+          useStandaloneMode = false;
+          return { ...data, runtime: 'fastapi' };
+        }
       }
+    } catch {
+      // No backend present (e.g. static deployment)
     }
-  } catch {
-    // No backend present (e.g. GitHub Pages static deployment)
   }
 
   useStandaloneMode = true;
