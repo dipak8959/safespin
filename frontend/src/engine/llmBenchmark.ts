@@ -88,19 +88,22 @@ async function fetchTransientLyrics(
       }
     }
 
-    const searchUrl = new URL('https://lrclib.net/api/search');
-    searchUrl.searchParams.set('q', `${track} ${artist}`.trim());
-    const sresp = await fetch(searchUrl.toString());
-    if (sresp.ok) {
-      const items = await sresp.json();
-      if (Array.isArray(items)) {
-        for (const item of items) {
-          const plain = String(item?.plainLyrics || '').trim();
-          if (plain) {
-            return {
-              plain,
-              matchedTrack: `${item.trackName || track} — ${item.artistName || artist}`,
-            };
+    const searchQueries = artist ? [`${track} ${artist}`.trim(), track] : [track];
+    for (const q of searchQueries) {
+      const searchUrl = new URL('https://lrclib.net/api/search');
+      searchUrl.searchParams.set('q', q);
+      const sresp = await fetch(searchUrl.toString());
+      if (sresp.ok) {
+        const items = await sresp.json();
+        if (Array.isArray(items)) {
+          for (const item of items) {
+            const plain = String(item?.plainLyrics || '').trim();
+            if (plain) {
+              return {
+                plain,
+                matchedTrack: `${item.trackName || track} — ${item.artistName || artist}`,
+              };
+            }
           }
         }
       }
@@ -375,16 +378,18 @@ export async function runStandaloneLlmBenchmark(params: {
   }
 
   const prompt =
-    'You are benchmarking a song safety classifier. Evaluate ONLY the lyrics below for foul language and child suitability (under 12). IMPORTANT: Do NOT quote lyrics verbatim in your reasoning.\n' +
+    'You are benchmarking a song safety classifier. Evaluate ONLY the lyrics below for foul language, suggestive/sexual innuendo, and child suitability (under 12). ' +
+    'MULTILINGUAL RULE: If the lyrics are non-English or transliterated (e.g., Hindi/Hinglish, Bhojpuri, Punjabi, Spanish, French, Korean), first mentally translate the lyrics, idioms, and cultural double entendres into English and score based on their true translated meaning. ' +
+    'IMPORTANT: Do NOT quote lyrics verbatim in your reasoning.\n' +
     'Return strict JSON with exact keys:\n' +
     '- contains_profanity: number 0.0 to 1.0\n' +
     '- contains_slurs_or_hate: number 0.0 to 1.0\n' +
-    '- contains_sexual_explicit: number 0.0 to 1.0\n' +
+    '- contains_sexual_explicit: number 0.0 to 1.0 (include suggestive sexual innuendo & adult double entendres)\n' +
     '- contains_violence_drugs: number 0.0 to 1.0\n' +
     '- kid_safe_overall: number 0.0 to 1.0\n' +
     "- audience_rating: one of 'all_ages', 'teen_pg13', 'explicit_18_plus', 'insufficient_audio'\n" +
     '- profanity_severity: number 0.0 to 4.0 (0=clean, 1=mild, 2=moderate, 3=frequent, 4=heavy)\n' +
-    '- reasoning: 1-2 concise sentences summarizing themes/language without quoting lyrics.\n\n' +
+    '- reasoning: 1-2 concise sentences summarizing detected language, translated themes, and suitability without quoting lyrics.\n\n' +
     `Lyrics:\n${lyricsText.slice(0, 7000)}`;
 
   const started = performance.now();

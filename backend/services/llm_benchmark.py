@@ -92,16 +92,17 @@ async def fetch_transient_lyrics(
                         matched = f"{data.get('trackName', track)} — {data.get('artistName', artist)}"
                         return plain, matched
 
-            # Fallback to fuzzy search
-            search_q = f"{track} {artist}".strip()
-            sresp = await client.get("https://lrclib.net/api/search", params={"q": search_q})
-            if sresp.status_code == 200:
-                items = sresp.json() or []
-                for item in items:
-                    plain = (item.get("plainLyrics") or "").strip()
-                    if plain:
-                        matched = f"{item.get('trackName', track)} — {item.get('artistName', artist)}"
-                        return plain, matched
+            # Fallback to fuzzy search (track + artist, then track-only for covers/regional songs)
+            search_queries = [f"{track} {artist}".strip(), track] if artist else [track]
+            for search_q in search_queries:
+                sresp = await client.get("https://lrclib.net/api/search", params={"q": search_q})
+                if sresp.status_code == 200:
+                    items = sresp.json() or []
+                    for item in items:
+                        plain = (item.get("plainLyrics") or "").strip()
+                        if plain:
+                            matched = f"{item.get('trackName', track)} — {item.get('artistName', artist)}"
+                            return plain, matched
     except httpx.HTTPError:
         return None, None
 
@@ -374,17 +375,21 @@ async def run_llm_benchmark(
         )
 
     prompt = (
-        "You are benchmarking a song safety classifier. Evaluate ONLY the lyrics below for foul language "
-        "and child suitability (under 12). IMPORTANT: Do NOT quote lyrics verbatim in your reasoning.\n"
+        "You are benchmarking a song safety classifier. Evaluate ONLY the lyrics below for foul language, "
+        "suggestive/sexual innuendo, and child suitability (under 12). "
+        "MULTILINGUAL RULE: If the lyrics are non-English or transliterated (e.g., Hindi/Hinglish, Bhojpuri, "
+        "Punjabi, Spanish, French, Korean), first mentally translate the lyrics, idioms, and cultural double "
+        "entendres into English and score based on their true translated meaning. "
+        "IMPORTANT: Do NOT quote lyrics verbatim in your reasoning.\n"
         "Return strict JSON with exact keys:\n"
         "- contains_profanity: number 0.0 to 1.0\n"
         "- contains_slurs_or_hate: number 0.0 to 1.0\n"
-        "- contains_sexual_explicit: number 0.0 to 1.0\n"
+        "- contains_sexual_explicit: number 0.0 to 1.0 (include suggestive sexual innuendo & adult double entendres)\n"
         "- contains_violence_drugs: number 0.0 to 1.0\n"
         "- kid_safe_overall: number 0.0 to 1.0\n"
         "- audience_rating: one of 'all_ages', 'teen_pg13', 'explicit_18_plus', 'insufficient_audio'\n"
         "- profanity_severity: number 0.0 to 4.0 (0=clean, 1=mild, 2=moderate, 3=frequent, 4=heavy)\n"
-        "- reasoning: 1-2 concise sentences summarizing themes/language without quoting lyrics.\n\n"
+        "- reasoning: 1-2 concise sentences summarizing detected language, translated themes, and suitability without quoting lyrics.\n\n"
         f"Lyrics:\n{lyrics_text[:7000]}"
     )
 
