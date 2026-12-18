@@ -71,6 +71,7 @@ export function SearchBar({
   const [searching, setSearching] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const comboboxRef = useRef<HTMLDivElement>(null);
+  const suppressNextSearchRef = useRef(false);
 
   const isDirectUrl = YOUTUBE_URL_PATTERN.test(queryOrUrl.trim());
   const topAnalyzable = suggestions.find((s) => Boolean(s.youtube_url || s.audio_preview_url));
@@ -97,42 +98,57 @@ export function SearchBar({
 
   useEffect(() => {
     if (mode !== 'youtube') return;
-    const trimmed = queryOrUrl.trim();
-    if (!trimmed || isDirectUrl) {
-      setSuggestions([]);
+    if (suppressNextSearchRef.current) {
+      suppressNextSearchRef.current = false;
+      setSearching(false);
       setDropdownOpen(false);
       return;
     }
 
+    const trimmed = queryOrUrl.trim();
+    if (!trimmed || isDirectUrl) {
+      setSuggestions([]);
+      setSearching(false);
+      setDropdownOpen(false);
+      return;
+    }
+
+    let cancelled = false;
     const timer = window.setTimeout(async () => {
+      if (cancelled) return;
       setSearching(true);
       setDropdownOpen(true);
       try {
         const res = await searchSongs(trimmed, youtubeApiKey);
+        if (cancelled) return;
         setSuggestions(res.suggestions);
         setSearchProvider(res.provider);
       } catch {
-        setSuggestions([]);
+        if (!cancelled) setSuggestions([]);
       } finally {
-        setSearching(false);
+        if (!cancelled) setSearching(false);
       }
     }, 280);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [queryOrUrl, isDirectUrl, mode, youtubeApiKey]);
 
   const handleSelectSuggestion = (item: SongSuggestion) => {
+    suppressNextSearchRef.current = true;
     setDropdownOpen(false);
+    setSearching(false);
+    setSuggestions([]);
     if (item.youtube_url) {
       setQueryOrUrl(item.youtube_url);
-      setSuggestions([]);
       onAnalyzeYoutube(item.youtube_url, {
         title: item.title,
         artist: item.artist,
       });
     } else if (item.audio_preview_url) {
       setQueryOrUrl(`${item.title} — ${item.artist}`);
-      setSuggestions([]);
       onAnalyzeAudioPreview(item);
     }
   };
