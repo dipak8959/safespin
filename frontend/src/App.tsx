@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, ExternalLink, KeyRound, Radio } from 'lucide-react';
+import { AlertCircle, ExternalLink, KeyRound, Radio, X } from 'lucide-react';
 import {
   analyzeSong,
   DEFAULT_THRESHOLDS,
@@ -46,7 +46,7 @@ export default function App() {
   const [compareWithLlm, setCompareWithLlm] = useState(true);
   const [byokKey, setByokKey] = useState(() => readSession(SESSION_GEMINI_KEY));
   const [ytKey, setYtKey] = useState(() => readSession(SESSION_YOUTUBE_KEY));
-  const [showKeyPanel, setShowKeyPanel] = useState(false);
+  const [showKeyModal, setShowKeyModal] = useState(false);
 
   const [mode, setMode] = useState<'youtube' | 'text'>('youtube');
   const [thresholds, setThresholds] = useState<ThresholdConfig>(DEFAULT_THRESHOLDS);
@@ -66,6 +66,16 @@ export default function App() {
     });
   }, []);
 
+  // Close API Keys modal on Escape
+  useEffect(() => {
+    if (!showKeyModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowKeyModal(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [showKeyModal]);
+
   const handleByokChange = (val: string) => {
     setByokKey(val);
     writeSession(SESSION_GEMINI_KEY, val);
@@ -80,10 +90,27 @@ export default function App() {
   const hasLiveKey = isStandalone ? Boolean(byokKey.trim()) : Boolean(health?.gemini_configured);
   const hasYoutubeKey = isStandalone ? Boolean(ytKey.trim()) : Boolean(health?.youtube_configured);
 
+  const handleSwitchToLive = () => {
+    setSimulate(false);
+    if (isStandalone && !byokKey.trim()) {
+      setShowKeyModal(true);
+    }
+  };
+
+  const ensureLiveKeyIfNeeded = (): boolean => {
+    if (isStandalone && !simulate && !byokKey.trim()) {
+      setShowKeyModal(true);
+      setError('Add your free Google AI Studio API key in the API Keys modal (or switch to Simulator Mode).');
+      return false;
+    }
+    return true;
+  };
+
   const handleAnalyzeYoutube = async (
     url: string,
     meta?: { title?: string; artist?: string }
   ) => {
+    if (!ensureLiveKeyIfNeeded()) return;
     setLoading(true);
     setError(null);
     try {
@@ -107,6 +134,7 @@ export default function App() {
 
   const handleAnalyzeAudioPreview = async (item: SongSuggestion) => {
     if (!item.audio_preview_url) return;
+    if (!ensureLiveKeyIfNeeded()) return;
     setLoading(true);
     setError(null);
     try {
@@ -131,6 +159,7 @@ export default function App() {
   };
 
   const handleAnalyzeText = async (text: string) => {
+    if (!ensureLiveKeyIfNeeded()) return;
     setLoading(true);
     setError(null);
     try {
@@ -162,8 +191,6 @@ export default function App() {
       // ignore transient slider errors
     }
   };
-
-  const shouldShowKeys = isStandalone && (!simulate || showKeyPanel);
 
   return (
     <div className="app-shell">
@@ -205,10 +232,10 @@ export default function App() {
               id="toggle-keys-btn"
               type="button"
               className="btn-secondary"
-              onClick={() => setShowKeyPanel((v) => !v)}
+              onClick={() => setShowKeyModal(true)}
             >
               <KeyRound size={14} />
-              API Keys {hasYoutubeKey || hasLiveKey ? '✓' : ''}
+              API Keys {hasLiveKey || hasYoutubeKey ? '✓' : ''}
             </button>
           )}
 
@@ -217,7 +244,7 @@ export default function App() {
               id="mode-live-btn"
               type="button"
               className={!simulate ? 'active' : ''}
-              onClick={() => setSimulate(false)}
+              onClick={handleSwitchToLive}
             >
               Live API
             </button>
@@ -234,80 +261,6 @@ export default function App() {
       </header>
 
       <main>
-        {shouldShowKeys && (
-          <section className="byok-bar" aria-label="Browser-only API keys">
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              <div className="byok-row">
-                <div className="byok-left">
-                  <KeyRound size={16} />
-                  <div>
-                    <strong>Gemini API Key (Free Tier — for Live Mode)</strong>
-                    <span>
-                      Stays only in browser <code>sessionStorage</code>; calls Google directly.
-                    </span>
-                  </div>
-                </div>
-                <div className="byok-right">
-                  <input
-                    id="byok-api-key-input"
-                    type="password"
-                    className="byok-input"
-                    value={byokKey}
-                    onChange={(e) => handleByokChange(e.target.value)}
-                    placeholder="Paste free Google AI Studio key..."
-                    autoComplete="off"
-                  />
-                  <a
-                    href="https://aistudio.google.com/apikey"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-secondary"
-                  >
-                    Get Gemini Key
-                    <ExternalLink size={13} />
-                  </a>
-                </div>
-              </div>
-
-              <div
-                className="byok-row"
-                style={{ paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}
-              >
-                <div className="byok-left">
-                  <KeyRound size={16} />
-                  <div>
-                    <strong>YouTube Data API v3 Key (Optional — 1-Click Song Search)</strong>
-                    <span>
-                      Enables direct YouTube search results right in the search dropdown (10,000
-                      free units/day).
-                    </span>
-                  </div>
-                </div>
-                <div className="byok-right">
-                  <input
-                    id="byok-youtube-key-input"
-                    type="password"
-                    className="byok-input"
-                    value={ytKey}
-                    onChange={(e) => handleYtKeyChange(e.target.value)}
-                    placeholder="Paste YouTube Data API v3 key..."
-                    autoComplete="off"
-                  />
-                  <a
-                    href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-secondary"
-                  >
-                    Enable YouTube API
-                    <ExternalLink size={13} />
-                  </a>
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
-
         <SearchBar
           mode={mode}
           onModeChange={setMode}
@@ -316,7 +269,7 @@ export default function App() {
           youtubeApiKey={ytKey}
           compareWithLlm={compareWithLlm}
           onCompareWithLlmChange={setCompareWithLlm}
-          onOpenKeyPanel={isStandalone ? () => setShowKeyPanel(true) : undefined}
+          onOpenKeyPanel={isStandalone ? () => setShowKeyModal(true) : undefined}
           onAnalyzeYoutube={handleAnalyzeYoutube}
           onAnalyzeAudioPreview={handleAnalyzeAudioPreview}
           onAnalyzeText={handleAnalyzeText}
@@ -333,7 +286,7 @@ export default function App() {
             <button
               type="button"
               className="btn-secondary"
-              onClick={() => setSimulate(false)}
+              onClick={handleSwitchToLive}
             >
               Switch to Live API
             </button>
@@ -395,6 +348,128 @@ export default function App() {
           </section>
         )}
       </main>
+
+      {isStandalone && showKeyModal && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowKeyModal(false);
+          }}
+        >
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="api-keys-modal-title"
+          >
+            <div className="modal-header">
+              <div className="modal-title-group">
+                <KeyRound size={18} />
+                <div>
+                  <h2 id="api-keys-modal-title">Browser API Keys (Session Only)</h2>
+                  <p>
+                    Stored only in this tab&apos;s <code>sessionStorage</code> — never committed to
+                    GitHub or sent to any third-party server.
+                  </p>
+                </div>
+              </div>
+              <button
+                id="close-keys-modal-btn"
+                type="button"
+                className="modal-close-btn"
+                aria-label="Close API Keys dialog"
+                onClick={() => setShowKeyModal(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <div className="modal-field">
+                <div className="modal-field-head">
+                  <label htmlFor="byok-api-key-input">
+                    <strong>Gemini API Key</strong> (Free Tier — for Live Mode &amp; LLM Benchmark)
+                  </label>
+                  <span className={`key-pill ${hasLiveKey ? 'set' : ''}`}>
+                    {hasLiveKey ? 'Saved in session' : 'Not set'}
+                  </span>
+                </div>
+                <div className="modal-input-row">
+                  <input
+                    id="byok-api-key-input"
+                    type="password"
+                    className="byok-input modal-input"
+                    value={byokKey}
+                    onChange={(e) => handleByokChange(e.target.value)}
+                    placeholder="Paste free Google AI Studio key..."
+                    autoComplete="off"
+                    autoFocus
+                  />
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary"
+                  >
+                    Get Free Key
+                    <ExternalLink size={13} />
+                  </a>
+                </div>
+              </div>
+
+              <div className="modal-field">
+                <div className="modal-field-head">
+                  <label htmlFor="byok-youtube-key-input">
+                    <strong>YouTube Data API v3 Key</strong> (Optional — Full-Video Search)
+                  </label>
+                  <span className={`key-pill ${hasYoutubeKey ? 'set' : ''}`}>
+                    {hasYoutubeKey ? 'Saved in session' : 'Optional'}
+                  </span>
+                </div>
+                <div className="modal-input-row">
+                  <input
+                    id="byok-youtube-key-input"
+                    type="password"
+                    className="byok-input modal-input"
+                    value={ytKey}
+                    onChange={(e) => handleYtKeyChange(e.target.value)}
+                    placeholder="Paste YouTube Data API v3 key (optional)..."
+                    autoComplete="off"
+                  />
+                  <a
+                    href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary"
+                  >
+                    Enable API
+                    <ExternalLink size={13} />
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <span className="compliance-note">
+                Free tier requires no credit card ($0).
+              </span>
+              <button
+                id="save-keys-modal-btn"
+                type="button"
+                className="btn-primary"
+                style={{ minHeight: '38px', padding: '0 18px' }}
+                onClick={() => {
+                  setError(null);
+                  setShowKeyModal(false);
+                }}
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

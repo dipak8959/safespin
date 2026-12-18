@@ -914,68 +914,179 @@ textarea {
   color: var(--ink-secondary);
 }
 
-.byok-bar {
+/* API Keys Modal Dialog */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(26, 25, 23, 0.45);
+  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-  padding: 14px 18px;
-  border-radius: var(--radius-md);
+  justify-content: center;
+  padding: 20px;
+  animation: modalFadeIn 0.14s ease-out;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 560px;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-sm);
-  flex-wrap: wrap;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 24px 60px rgba(26, 25, 23, 0.22);
+  overflow: hidden;
+  animation: modalSlideIn 0.16s ease-out;
 }
 
-.byok-row {
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
-  flex-wrap: wrap;
+  padding: 18px 22px;
+  background: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-subtle);
 }
 
-.byok-left {
+.modal-title-group {
   display: flex;
   align-items: flex-start;
   gap: 10px;
   color: var(--ink-primary);
 }
 
-.byok-left strong {
-  display: block;
-  font-size: 0.86rem;
+.modal-title-group h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
 }
 
-.byok-left span {
-  display: block;
+.modal-title-group p {
+  margin: 3px 0 0;
   font-size: 0.78rem;
   color: var(--ink-secondary);
 }
 
-.byok-right {
+.modal-close-btn {
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.modal-close-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.modal-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.modal-field-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
   flex-wrap: wrap;
+}
+
+.modal-field-head strong {
+  color: var(--ink-primary);
+}
+
+.key-pill {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--ink-muted);
+}
+
+.key-pill.set {
+  background: var(--safe-bg);
+  color: var(--safe-fg);
+}
+
+.modal-input-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
 }
 
 .byok-input {
   width: 260px;
-  padding: 8px 12px;
+  padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   color: var(--ink-primary);
   background: var(--bg-canvas);
+}
+
+.modal-input {
+  flex: 1;
+  width: auto;
+  min-width: 0;
 }
 
 .byok-input:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 22px;
+  background: var(--bg-canvas);
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* Compare vs. LLM Toggle & Benchmark Card */
