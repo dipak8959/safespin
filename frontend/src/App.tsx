@@ -198,34 +198,36 @@ export default function App() {
         <div className="brand-group">
           <div className="brand-title-row">
             <span className="brand-mark" aria-hidden="true">
-              <Radio size={18} />
+              <Radio size={17} />
             </span>
             <h1>Song Decision Guard</h1>
           </div>
           <p className="brand-subtitle">
-            Educational lab for <strong>Gemini Decision 2</strong> (<code>noul</code>,{' '}
-            <code>choice</code>, <code>score</code>) — calibrated profanity &amp; kid-safety
-            decisions with fail-closed policy gates.
+            Calibrated song profanity &amp; kid-safety lab powered by{' '}
+            <strong>Gemini Decision 2</strong>.
           </p>
         </div>
 
         <div className="header-controls">
-          <div className="status-chip" title="Gemini Decision 2 runtime status">
-            <span className={`status-dot ${hasLiveKey ? 'live' : ''}`} />
+          <button
+            type="button"
+            className={`status-chip ${simulate ? 'is-sim' : 'is-live'}`}
+            onClick={simulate ? handleSwitchToLive : isStandalone ? () => setShowKeyModal(true) : undefined}
+            title={
+              simulate
+                ? 'Simulator active (mock Decision 2 payloads) — click to switch to Live API'
+                : 'Live gemini-decision-2 active'
+            }
+          >
+            <span className={`status-dot ${!simulate && hasLiveKey ? 'live' : ''}`} />
             <span>
-              {health
-                ? `${health.model} · ${
-                    hasLiveKey
-                      ? isStandalone
-                        ? 'Browser Key'
-                        : 'Key Ready'
-                      : isStandalone
-                        ? 'Static Demo'
-                        : 'No Key'
-                  }`
-                : 'Connecting...'}
+              {!health
+                ? 'Connecting...'
+                : simulate
+                  ? 'Mock Demo · Go Live'
+                  : `${health.model} · ${isStandalone ? (hasLiveKey ? 'Live' : 'Add Key') : 'Live'}`}
             </span>
-          </div>
+          </button>
 
           {isStandalone && (
             <button
@@ -274,24 +276,6 @@ export default function App() {
           onAnalyzeAudioPreview={handleAnalyzeAudioPreview}
           onAnalyzeText={handleAnalyzeText}
         />
-
-        {simulate && (
-          <div className="info-banner">
-            <span>
-              <strong>Simulator Mode is active</strong> — responses are deterministic mock
-              Decision 2 payloads so anyone can explore all 3 safety zones and sliders without a
-              key. Switch to <strong>Live API</strong> anytime to call real{' '}
-              <code>gemini-decision-2</code>.
-            </span>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={handleSwitchToLive}
-            >
-              Switch to Live API
-            </button>
-          </div>
-        )}
 
         {error && (
           <div className="error-banner" role="alert">

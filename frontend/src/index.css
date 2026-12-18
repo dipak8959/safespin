@@ -68,25 +68,25 @@ textarea {
 .app-shell {
   max-width: 1180px;
   margin: 0 auto;
-  padding: 28px 24px 64px;
+  padding: 20px 24px 56px;
 }
 
 /* Header */
 .app-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 24px;
+  gap: 16px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border-subtle);
-  margin-bottom: 28px;
+  margin-bottom: 18px;
   flex-wrap: wrap;
 }
 
 .brand-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 3px;
 }
 
 .brand-title-row {
@@ -96,9 +96,9 @@ textarea {
 }
 
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
   background: var(--ink-primary);
   color: var(--bg-canvas);
   display: inline-flex;
@@ -109,7 +109,7 @@ textarea {
 
 .app-header h1 {
   margin: 0;
-  font-size: 1.55rem;
+  font-size: 1.42rem;
   font-weight: 700;
   letter-spacing: -0.025em;
   color: var(--ink-primary);
@@ -117,15 +117,14 @@ textarea {
 
 .brand-subtitle {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   color: var(--ink-secondary);
-  max-width: 600px;
 }
 
 .header-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -137,16 +136,33 @@ textarea {
   border-radius: 999px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-family: var(--font-mono);
   color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.status-chip.is-sim {
+  background: var(--warn-bg);
+  border-color: rgba(148, 86, 0, 0.22);
+  color: var(--warn-fg);
+}
+
+.status-chip.is-sim:hover {
+  border-color: rgba(148, 86, 0, 0.45);
+}
+
+.status-chip.is-live:hover {
+  border-color: var(--border-strong);
 }
 
 .status-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--warn-bar);
+  flex-shrink: 0;
 }
 
 .status-dot.live {
@@ -186,15 +202,15 @@ textarea {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
-  padding: 22px 24px;
+  padding: 18px 20px;
 }
 
 .workbench-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
+  gap: 14px;
+  margin-bottom: 13px;
   flex-wrap: wrap;
 }
 
