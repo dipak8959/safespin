@@ -22,7 +22,13 @@ function barTone(key: string, val: number): 'safe' | 'warn' | 'danger' {
   return 'danger';
 }
 
-export function VerdictPanel({ verdict, answers, source }: VerdictPanelProps) {
+function formatVerdictLabel(status: Verdict['status']): string {
+  if (status === 'KID_SAFE') return 'Kids Safe';
+  if (status === 'EXPLICIT') return 'Explicit';
+  return 'Needs Review';
+}
+
+export function VerdictPanel({ verdict, answers }: VerdictPanelProps) {
   const noulAnswers = Object.values(answers).filter((a) => a.type === 'noul');
   const choiceAnswer = answers.audience_rating;
   const scoreAnswer = answers.profanity_severity;
@@ -41,11 +47,10 @@ export function VerdictPanel({ verdict, answers, source }: VerdictPanelProps) {
           <div>
             <div className="verdict-kicker">
               <VerdictIcon size={15} />
-              <span>{verdict.status.replace('_', ' ')}</span>
+              <span>{formatVerdictLabel(verdict.status)}</span>
               {verdict.fail_closed_triggered && (
                 <span>· Fail-Closed Confidence Gate Active</span>
               )}
-              {source === 'simulator' && <span>· Simulated</span>}
             </div>
             <h2 className="verdict-headline">{verdict.headline}</h2>
           </div>

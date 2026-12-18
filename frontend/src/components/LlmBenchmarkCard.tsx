@@ -31,7 +31,6 @@ export function LlmBenchmarkCard({ result }: LlmBenchmarkCardProps) {
             Decision 2 vs. Generative LLM Benchmark
           </h2>
           <span className="type-tag">{cmp.llm_model}</span>
-          {cmp.source === 'simulator' && <span className="type-tag">Simulated</span>}
         </div>
 
         {cmp.status === 'completed' && (
@@ -76,7 +75,11 @@ export function LlmBenchmarkCard({ result }: LlmBenchmarkCardProps) {
               <div className="compare-model-head">
                 <strong>Gemini Decision 2</strong>
                 <span className={`verdict-mini ${result.verdict.status}`}>
-                  {result.verdict.status.replace('_', ' ')}
+                  {result.verdict.status === 'KID_SAFE'
+                    ? 'Kids Safe'
+                    : result.verdict.status === 'EXPLICIT'
+                      ? 'Explicit'
+                      : 'Needs Review'}
                 </span>
               </div>
               <div className="compare-model-stats">
@@ -97,7 +100,11 @@ export function LlmBenchmarkCard({ result }: LlmBenchmarkCardProps) {
                 <strong>{cmp.llm_model} (LLM Judge)</strong>
                 {cmp.llm_verdict && (
                   <span className={`verdict-mini ${cmp.llm_verdict.status}`}>
-                    {cmp.llm_verdict.status.replace('_', ' ')}
+                    {cmp.llm_verdict.status === 'KID_SAFE'
+                      ? 'Kids Safe'
+                      : cmp.llm_verdict.status === 'EXPLICIT'
+                        ? 'Explicit'
+                        : 'Needs Review'}
                   </span>
                 )}
               </div>
